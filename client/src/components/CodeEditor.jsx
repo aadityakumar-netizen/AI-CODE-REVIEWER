@@ -205,7 +205,8 @@ function CodeEditor({ value, language, onChange, readOnly, warning }) {
         </div>
       )}
       <div className="code-surface">
-        <div className="code-host" ref={host} onPasteCapture={handlePaste} />
+        {/* Fixed menus are siblings of the editor and need its theme on the shared host. */}
+        <div className="code-host monaco-component" ref={host} onPasteCapture={handlePaste} />
         {!monaco && (
           <textarea
             ref={fallback}
