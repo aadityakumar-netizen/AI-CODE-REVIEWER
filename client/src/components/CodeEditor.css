@@ -56,7 +56,8 @@
   margin-right: var(--space-2);
 }
 
-.code-toolbar button {
+.code-toolbar button,
+.code-paste button {
   gap: 6px;
   background: transparent;
   border: 0;
@@ -67,9 +68,42 @@
   cursor: pointer;
 }
 
-.code-toolbar button:hover,
+.code-toolbar button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.code-paste button:hover,
+.code-toolbar button:enabled:hover,
 .code-toolbar button[aria-pressed="true"] {
   background: var(--color-surface-raised);
+}
+
+.code-paste {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  font-size: 13px;
+}
+
+.code-paste label {
+  flex: 1;
+  min-width: 0;
+}
+
+.code-paste textarea {
+  display: block;
+  margin-top: var(--space-2);
+  width: 100%;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: 14px/20px var(--font-mono);
+  resize: vertical;
 }
 
 .code-surface {
@@ -98,9 +132,19 @@
   padding: var(--space-3);
 }
 
-.code-host .monaco-editor .native-edit-context:focus-visible,
 .code-host .monaco-editor textarea.inputarea:focus-visible {
   outline: none;
+}
+
+@media (max-width: 440px) {
+  .code-title {
+    margin-right: auto;
+  }
+
+  .code-lines,
+  .code-toolbar button svg {
+    display: none;
+  }
 }
 
 @media (max-width: 560px) {
