@@ -131,7 +131,7 @@ function ReviewPage() {
 
       {/* Error message */}
       {status === 'error' && (
-        <p className="error-message">
+        <p className="error-message" role="alert">
           Review failed: {error}
         </p>
       )}

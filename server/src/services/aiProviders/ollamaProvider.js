@@ -1,14 +1,14 @@
 const env = require('../../config/env');
+const ReviewError = require('../reviewError');
 
-async function complete(prompt) {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 180000);
+async function complete(prompt, { mode = 'full', timeoutMs = 180000 } = {}) {
+  const signal = AbortSignal.timeout(timeoutMs);
 
   try {
     const response = await fetch(`${env.ollamaBaseUrl}/api/generate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      signal: controller.signal,
+      signal,
       body: JSON.stringify({
         model: env.ollamaModel,
         prompt,
@@ -16,46 +16,30 @@ async function complete(prompt) {
         format: 'json',
         options: {
           temperature: 0,
-          num_predict: 1200,
+          num_predict: mode === 'findings' ? 1200 : 4096,
         },
       }),
     });
 
     if (!response.ok) {
-      const text = await response.text().catch(() => '');
-      throw new Error(
-        `Ollama request failed with status ${response.status}: ${text}`
-      );
+      throw new ReviewError(`Ollama request failed (HTTP ${response.status}).`, 502, response.status >= 500);
     }
 
     const data = await response.json();
     const result = typeof data.response === 'string' ? data.response.trim() : '';
 
-    console.log('OLLAMA RAW RESPONSE:', result);
-
-    if (!result) {
-      throw new Error('Ollama returned an empty response.');
+    if (data.done_reason === 'length' || !result) {
+      throw new ReviewError('Ollama could not finish the review. Try a smaller section.', 502, true);
     }
 
     return result;
   } catch (error) {
-    if (error.name === 'AbortError') {
-      throw new Error('Ollama review timed out after 180 seconds.');
+    if (signal.aborted) {
+      throw new ReviewError('Ollama timed out. Try reviewing a smaller section.', 504, true);
     }
 
-    if (error.message.startsWith('Ollama request failed')) {
-      throw error;
-    }
-
-    if (error.message.startsWith('Ollama returned an empty')) {
-      throw error;
-    }
-
-    throw new Error(
-      `Could not reach Ollama at ${env.ollamaBaseUrl}. Is Ollama running? (${error.message})`
-    );
-  } finally {
-    clearTimeout(timeout);
+    if (error instanceof ReviewError) throw error;
+    throw new ReviewError('Could not reach Ollama. Check that it is running.', 503);
   }
 }
 

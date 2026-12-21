@@ -60,6 +60,12 @@ const reviewSchema = new mongoose.Schema(
       required: true,
     },
 
+    reviewMode: {
+      type: String,
+      enum: ['full', 'edits', 'findings'],
+      default: 'full',
+    },
+
     score: {
       type: Number,
       required: true,

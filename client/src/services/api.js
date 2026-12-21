@@ -20,15 +20,19 @@ async function request(path, options = {}) {
       ...options,
       headers,
     });
-  } catch (error) {
-    throw new Error(
-      `Backend unreachable at ${API_BASE_URL}. Make sure the server is running on port 5000.`
-    );
+  } catch {
+    throw new Error('Could not reach the server. Check your connection and try again.');
   }
 
   const data = await response.json().catch(() => null);
 
   if (!response.ok) {
+    if (response.status === 413 && !data?.message) {
+      throw new Error('The request is too large. Try reviewing a smaller section.');
+    }
+    if (response.status === 504 && !data?.message) {
+      throw new Error('The request timed out. Try again or review a smaller section.');
+    }
     throw new Error(
       data?.message || `Request failed with status ${response.status}`
     );

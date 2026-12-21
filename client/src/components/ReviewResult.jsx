@@ -178,6 +178,19 @@ function ReviewResult({ review }) {
         </div>
       )}
 
+      {review.reviewMode === 'findings' && (
+        <p className="page-subtitle">
+          This review focuses on the highest-priority findings. No rewritten file was generated.
+        </p>
+      )}
+      {review.reviewMode === 'edits' && (
+        <p className="page-subtitle">
+          {review.improvedCode
+            ? 'The suggested copy includes targeted edits. Check the remaining findings before using it.'
+            : 'No edits could be applied automatically. Your original code is unchanged.'}
+        </p>
+      )}
+
       {/* Improved Code */}
       {review.improvedCode && (
         <div className="improved-code">
