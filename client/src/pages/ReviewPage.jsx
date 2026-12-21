@@ -4,6 +4,7 @@ import { useLocation } from 'react-router-dom';
 import { createReview } from '../services/reviewService';
 import { LANGUAGE_LABELS, suggestLanguage } from '../utils/languageMismatch';
 
+import CodeEditor from '../components/CodeEditor';
 import ReviewResult from '../components/ReviewResult';
 
 import './ReviewPage.css';
@@ -79,21 +80,13 @@ function ReviewPage() {
           </select>
         </label>
 
-        {/* Code */}
-        <label className="field">
-          <span className="field-label">Code</span>
-
-          <textarea
-            value={sourceCode}
-            onChange={(e) => updateDraft(language, e.target.value)}
-            readOnly={status === 'loading'}
-            aria-describedby={suggestion ? 'language-warning' : undefined}
-            placeholder="Paste your code here..."
-            className="code-editor"
-            spellCheck="false"
-            rows={16}
-          />
-        </label>
+        <CodeEditor
+          value={sourceCode}
+          language={language}
+          onChange={code => updateDraft(language, code)}
+          readOnly={status === 'loading'}
+          warning={Boolean(suggestion)}
+        />
 
         {suggestion && (
           <div className="language-warning">
