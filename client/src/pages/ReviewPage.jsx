@@ -2,32 +2,36 @@ import { useState } from 'react';
 import { useLocation } from 'react-router-dom';
 
 import { createReview } from '../services/reviewService';
+import { LANGUAGE_LABELS, suggestLanguage } from '../utils/languageMismatch';
 
 import ReviewResult from '../components/ReviewResult';
 
 import './ReviewPage.css';
 
-const LANGUAGES = [
-  'javascript',
-  'python',
-  'java',
-  'c++',
-  'go',
-  'typescript',
-];
-
 function ReviewPage() {
   const location = useLocation();
   const githubFile = location.state?.githubFile || '';
-  const [language, setLanguage] = useState(location.state?.language || LANGUAGES[0]);
+  const [language, setLanguage] = useState(location.state?.language || 'javascript');
   const [sourceCode, setSourceCode] = useState(location.state?.sourceCode || '');
   const [status, setStatus] = useState('idle'); // idle | loading | error
   const [error, setError] = useState('');
   const [review, setReview] = useState(null);
+  const [confirmed, setConfirmed] = useState(false);
 
+  const suggestion = confirmed ? null : suggestLanguage(sourceCode, language);
+  const canReview = sourceCode.trim() && !suggestion && status !== 'loading' && !review;
+
+  function updateDraft(nextLanguage, nextCode) {
+    setLanguage(nextLanguage);
+    setSourceCode(nextCode);
+    setConfirmed(false);
+    setReview(null);
+    setStatus('idle');
+  }
 
   async function handleSubmit(event) {
     event.preventDefault();
+    if (!canReview) return;
 
     setStatus('loading');
     setError('');
@@ -63,15 +67,13 @@ function ReviewPage() {
 
           <select
             value={language}
-            onChange={(e) => {
-              setLanguage(e.target.value);
-              setReview(null);
-            }}
+            onChange={(e) => updateDraft(e.target.value, sourceCode)}
+            disabled={status === 'loading'}
             className="language-select"
           >
-            {LANGUAGES.map((lang) => (
+            {Object.entries(LANGUAGE_LABELS).map(([lang, label]) => (
               <option key={lang} value={lang}>
-                {lang}
+                {label}
               </option>
             ))}
           </select>
@@ -83,13 +85,9 @@ function ReviewPage() {
 
           <textarea
             value={sourceCode}
-            onChange={(e) => {
-              setSourceCode(e.target.value);
-
-              if (review) {
-                setReview(null);
-              }
-            }}
+            onChange={(e) => updateDraft(language, e.target.value)}
+            readOnly={status === 'loading'}
+            aria-describedby={suggestion ? 'language-warning' : undefined}
             placeholder="Paste your code here..."
             className="code-editor"
             spellCheck="false"
@@ -97,15 +95,31 @@ function ReviewPage() {
           />
         </label>
 
-        {/* Review button */}
+        {suggestion && (
+          <div className="language-warning">
+            <span id="language-warning" role="alert">
+              This looks like <strong>{LANGUAGE_LABELS[suggestion]}</strong>, but{' '}
+              <strong>{LANGUAGE_LABELS[language]}</strong> is selected.
+            </span>
+            <div className="language-actions">
+              <button
+                type="button"
+                className="review-button"
+                onClick={() => updateDraft(suggestion, sourceCode)}
+              >
+                Switch to {LANGUAGE_LABELS[suggestion]}
+              </button>
+              <button type="button" className="keep-language" onClick={() => setConfirmed(true)}>
+                Keep {LANGUAGE_LABELS[language]}
+              </button>
+            </div>
+          </div>
+        )}
+
         <button
           type="submit"
           className={`review-button ${review ? 'reviewed' : ''}`}
-          disabled={
-            !sourceCode.trim() ||
-            status === 'loading' ||
-            !!review
-          }
+          disabled={!canReview}
         >
           {status === 'loading'
             ? 'Reviewing...'
