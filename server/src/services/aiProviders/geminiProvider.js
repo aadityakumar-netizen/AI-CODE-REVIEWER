@@ -1,103 +1,72 @@
-﻿
 const env = require('../../config/env');
+const { reviewSchema } = require('../reviewFormat');
+const ReviewError = require('../reviewError');
 
-async function complete(prompt) {
-  if (!env.geminiApiKey) {
-    throw new Error('GEMINI_API_KEY is not set.');
+async function complete(prompt, { mode = 'full', timeoutMs = 90000 } = {}) {
+  if (!env.geminiApiKey) throw new ReviewError('The AI service is not configured.', 503);
+
+  const model = env.geminiModel;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  const generationConfig = {
+    temperature: 0,
+    maxOutputTokens: 8000,
+    responseMimeType: 'application/json',
+    responseJsonSchema: reviewSchema(mode),
+  };
+  if (model.startsWith('gemini-2.5-')) {
+    generationConfig.thinkingConfig = { thinkingBudget: mode === 'findings' ? 1024 : 2048 };
   }
 
-  const model = env.geminiModel || 'gemini-2.5-flash';
-  const url =
-    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-
-  const maxAttempts = 3;
-  let lastError = null;
-
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 180000);
-
-    try {
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': env.geminiApiKey,
-        },
-        signal: controller.signal,
-        body: JSON.stringify({
-          contents: [
-            {
-              role: 'user',
-              parts: [{ text: prompt }],
-            },
-          ],
-          generationConfig: {
-            temperature: 0,
-            maxOutputTokens: 8000,
-            responseMimeType: 'application/json',
-          },
-        }),
-      });
-
-      const data = await response.json().catch(() => null);
-
-      if (!response.ok) {
-        const message = data?.error?.message || `HTTP ${response.status}`;
-        const retryable = [429, 500, 502, 503, 504].includes(response.status);
-
-        if (retryable && attempt < maxAttempts) {
-          lastError = new Error(`Gemini request failed: ${message}`);
-          await new Promise(resolve => setTimeout(resolve, attempt * 2000));
-          continue;
-        }
-
-        throw new Error(`Gemini request failed: ${message}`);
-      }
-
-      const candidate = data?.candidates?.[0];
-
-      if (candidate?.finishReason === 'MAX_TOKENS') {
-        lastError = new Error('Gemini response was truncated at the output token limit.');
-
-        if (attempt < maxAttempts) {
-          await new Promise(resolve => setTimeout(resolve, attempt * 1000));
-          continue;
-        }
-
-        throw lastError;
-      }
-
-      const result = candidate?.content?.parts
-        ?.map(part => part?.text || '')
-        .join('')
-        .trim() || '';
-
-      if (!result) {
-        throw new Error('Gemini returned an empty response.');
-      }
-
-      return result;
-    } catch (error) {
-      if (error.name === 'AbortError') {
-        lastError = new Error('Gemini review timed out after 180 seconds.');
-      } else {
-        lastError = error;
-      }
-
-      if (attempt < maxAttempts) {
-        await new Promise(resolve => setTimeout(resolve, attempt * 2000));
-        continue;
-      }
-
-      throw lastError;
-    } finally {
-      clearTimeout(timeout);
+  const signal = AbortSignal.timeout(timeoutMs);
+  let response, data;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.geminiApiKey },
+      signal,
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig,
+      }),
+    });
+    data = await response.json().catch(error => {
+      if (signal.aborted) throw error;
+      return null;
+    });
+  } catch {
+    if (signal.aborted) {
+      throw new ReviewError('The AI review timed out. Try a smaller section or retry later.', 504, true);
     }
+    throw new ReviewError('Could not reach the AI service. Please try again later.', 503, true);
   }
 
-  throw lastError || new Error('Gemini request failed.');
+  if (!response.ok) {
+    if (response.status === 429) {
+      throw new ReviewError('The AI service has reached its usage limit. Please try again later.', 429);
+    }
+    if (response.status === 413 || (response.status === 400 &&
+        /input token|context length|too (large|long)|token count/i.test(data?.error?.message || ''))) {
+      throw new ReviewError('This file exceeds the AI input limit. Review a smaller section.', 413);
+    }
+    if (response.status >= 500) {
+      throw new ReviewError('The AI service is temporarily unavailable. Please try again later.', 503, true);
+    }
+    throw new ReviewError(`Gemini rejected the request (HTTP ${response.status}). Check the model configuration.`);
+  }
+
+  const candidate = data?.candidates?.[0];
+  if (candidate?.finishReason === 'MAX_TOKENS') {
+    throw new ReviewError('The AI response was too long. Try reviewing a smaller section.', 502, true);
+  }
+  if (data?.promptFeedback?.blockReason || (candidate?.finishReason && candidate.finishReason !== 'STOP')) {
+    throw new ReviewError('Gemini could not complete a review for this submission.', 422);
+  }
+  const result = candidate?.content?.parts
+    ?.filter(part => !part.thought)
+    .map(part => part.text || '')
+    .join('').trim();
+  if (!result) throw new ReviewError('The AI returned an empty review. Please try again.', 502, true);
+  return result;
 }
 
 module.exports = { complete };
-

@@ -8,6 +8,12 @@
 
 // eslint-disable-next-line no-unused-vars
 function errorHandler(err, req, res, next) {
+  if (err.type === 'entity.too.large') {
+    return res.status(413).json({
+      success: false,
+      message: 'The request exceeds 1 MiB. Split the file into smaller sections and try again.',
+    });
+  }
   console.error(err);
 
   let statusCode = err.statusCode || 500;

@@ -24,6 +24,7 @@ async function createReview(req, res, next) {
       user: req.user.id,
       language,
       sourceCode,
+      reviewMode: aiOutput.reviewMode,
       score: aiOutput.score,
       scoreBreakdown: aiOutput.scoreBreakdown,
       summary: aiOutput.summary,

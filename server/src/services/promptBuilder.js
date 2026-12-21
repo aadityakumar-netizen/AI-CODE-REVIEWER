@@ -1,5 +1,35 @@
+const fullRewriteRules = `Improved-code security requirements:
+- Fix every directly visible high or critical issue where a safe correction can be made from the available code.
+- The improved code must actually remove the vulnerable behavior, not merely rename variables, add comments, or describe a fix.
+- For weak authentication, do NOT continue granting access based solely on a username or other client-controlled value.
+- When a required authentication system is absent from the snippet, use a clearly named authentication middleware integration point and fail closed until it is configured. Do not invent a working identity verification mechanism.
+- Protect confidential responses behind authentication and, where appropriate, an explicit administrator authorization check.
+- Do not return confidential data just because an environment variable is set.
+- For SQL injection, use parameterized/prepared queries appropriate to the code shown.
+- Preserve valid syntax, imports, route behavior, and error handling where possible.
+- Avoid introducing undefined variables, missing dependencies, fake APIs, or incomplete placeholder implementations presented as production-ready.
+- After drafting improvedCode, check it against every high and critical issue. If an issue remains unresolved because context is missing, do not claim it is fixed; explain the limitation in the corresponding issue.
+- Return improvedCode as plain source code, not Markdown. Never include Markdown fences inside the string.
+- If there is nothing to improve, return the original source code unchanged.`;
 
-function buildReviewPrompt({ language, sourceCode }) {
+function compactRules(mode) {
+  if (mode === 'findings') {
+    return 'Return findings only. Omit code blocks, edits and rewritten code. Include the specific fix in each suggestion.';
+  }
+  return `Never repeat the whole file. Provide at most five small, independent edits for the highest priority issues.
+For each edit, "before" must match one unique, exact substring including whitespace. "after" is its replacement.
+Use non-overlapping edits with at most 2400 characters per pair. Preserve the language, intent and surrounding code.
+Never include credentials or placeholders in edits. If a safe change is too large or uncertain, explain it in the suggestion instead.
+Return an empty edits array when there are no safe local changes.`;
+}
+
+
+function buildReviewPrompt({ language, sourceCode, mode = 'full' }) {
+  const codeField = mode === 'full'
+    ? ',\n  "improvedCode": "corrected source code"'
+    : mode === 'edits'
+      ? ',\n  "edits": [{"before": "exact original text", "after": "replacement text"}]'
+      : '';
   return `You are a strict senior software engineer and application security reviewer reviewing ${language} code.
 
 Analyze ONLY the submitted code. Do not assume missing code exists and do not invent problems.
@@ -10,7 +40,7 @@ Your tasks:
 3. Identify meaningful performance problems.
 4. Identify maintainability/style problems only when they materially matter.
 5. List specific strengths actually demonstrated by the code.
-6. Provide corrected code when meaningful issues exist. Preserve the original intent and change only what is needed to fix the findings.
+6. Review the entire file, including interactions between distant functions. Prioritize the most consequential issues.
 
 Security analysis rules:
 - Report SQL injection only when SQL is constructed unsafely.
@@ -25,19 +55,7 @@ Security analysis rules:
 - If the submitted snippet lacks the application context needed for a complete secure implementation, state that limitation in the issue explanation. Still provide the safest useful correction supported by the snippet.
 - Do not expose passwords, API keys, tokens, or confidential data in logs or responses.
 
-Improved-code security requirements:
-- Fix every directly visible high or critical issue where a safe correction can be made from the available code.
-- The improved code must actually remove the vulnerable behavior, not merely rename variables, add comments, or describe a fix.
-- For weak authentication, do NOT continue granting access based solely on a username or other client-controlled value.
-- When a required authentication system is absent from the snippet, use a clearly named authentication middleware integration point and fail closed until it is configured. Do not invent a working identity verification mechanism.
-- Protect confidential responses behind authentication and, where appropriate, an explicit administrator authorization check.
-- Do not return confidential data just because an environment variable is set.
-- For SQL injection, use parameterized/prepared queries appropriate to the code shown.
-- Preserve valid syntax, imports, route behavior, and error handling where possible.
-- Avoid introducing undefined variables, missing dependencies, fake APIs, or incomplete placeholder implementations presented as production-ready.
-- After drafting improvedCode, check it against every high and critical issue. If an issue remains unresolved because context is missing, do not claim it is fixed; explain the limitation in the corresponding issue.
-- Return improvedCode as plain source code, not Markdown. Never include Markdown fences inside the string.
-- If there is nothing to improve, return the original source code unchanged.
+${mode === 'full' ? fullRewriteRules : compactRules(mode)}
 
 Performance rules:
 - Report expensive operations only when they are actually present and meaningful.
@@ -49,7 +67,8 @@ Issue rules:
 - Use a line number when identifiable; otherwise use null.
 - Every issue must cite concrete evidence in the submitted code and include a practical suggestion.
 - Do not manufacture issues just to make the review look detailed.
-- Do not mark an issue fixed unless improvedCode actually addresses it.
+- Use the original 1-based line numbers. Never claim a fix is applied to the user's file.
+- List at most ${mode === 'findings' ? 4 : 8} distinct issues and 3 strengths. Keep each explanation and suggestion to one concise sentence.
 
 Do NOT calculate an overall score. The application calculates scores separately from the findings.
 
@@ -68,8 +87,7 @@ Required structure:
       "suggestion": "specific improvement"
     }
   ],
-  "strengths": ["specific genuine strength"],
-  "improvedCode": "corrected source code"
+  "strengths": ["specific genuine strength"]${codeField}
 }
 
 CODE TO REVIEW:

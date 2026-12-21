@@ -1,5 +1,7 @@
 const getAIProvider = require('./aiProviders');
 const buildReviewPrompt = require('./promptBuilder');
+const { initialReviewMode, applySuggestedEdits } = require('./reviewFormat');
+const ReviewError = require('./reviewError');
 const extractJson = require('../utils/extractJson');
 const validateAIOutput = require('../utils/validateAIOutput');
 const buildImprovedCode = require('../utils/buildImprovedCode');
@@ -20,66 +22,89 @@ function buildFallbackSummary(issues) {
   return `${issues.length} issue${issues.length === 1 ? '' : 's'} identified; the most serious finding is ${highestSeverity}-severity.`;
 }
 
-async function generateReview(
-  { language, sourceCode },
-  provider = getAIProvider()
-) {
-  const prompt = buildReviewPrompt({ language, sourceCode });
-  const rawResponse = await provider.complete(prompt);
-
-  let output;
-
+// Quoting C++ inside JSON can break the final code field. Only recover
+// complete findings when the prefix parses as a standalone object.
+function readFindingsPrefix(raw) {
+  if (typeof raw !== 'string') return null;
+  const end = raw.search(/,\s*"(?:improvedCode|edits)"\s*:/);
+  if (end < 0) return null;
   try {
-    output = extractJson(rawResponse);
-  } catch (error) {
-    throw new Error(
-      `${error.message} Raw response started with: "${String(rawResponse || '').slice(0, 120)}..."`
-    );
+    const result = JSON.parse(raw.slice(0, end) + '}');
+    if (typeof result.summary === 'string' && result.summary.trim() &&
+        Array.isArray(result.issues) && Array.isArray(result.strengths)) return result;
+  } catch {
+    // An incomplete issue must never be counted as a completed review.
   }
-
-  if (!output || typeof output !== 'object' || Array.isArray(output)) {
-    throw new Error('AI response must be a JSON object.');
-  }
-
-  if (typeof output.improvedCode !== 'string') {
-    output.improvedCode = '';
-  }
-
-  if (!Array.isArray(output.issues)) {
-    output.issues = [];
-  }
-
-  if (!Array.isArray(output.strengths)) {
-    output.strengths = [];
-  }
-
-  if (typeof output.summary !== 'string' || !output.summary.trim()) {
-    output.summary = buildFallbackSummary(output.issues);
-  }
-
-  // Scores are deliberately calculated by the server. The local LLM is
-  // responsible for finding issues and strengths, but it cannot repeatedly
-  // force the application into the same 80/90 score pattern.
-  if (!output.improvedCode.trim()) {
-    output.improvedCode = buildImprovedCode({
-      sourceCode,
-      issues: output.issues,
-    });
-  }
-
-  const scoreBreakdown = calculateScoreBreakdown({
-    sourceCode,
-    issues: output.issues,
-  });
-
-  output.scoreBreakdown = scoreBreakdown;
-  output.score = calculateFinalScore(scoreBreakdown);
-
-  validateAIOutput(output);
-
-  return output;
+  return null;
 }
 
-module.exports = {
-  generateReview,
-};
+function parseReview(rawResponse, sourceCode, mode) {
+  let output;
+  try {
+    output = extractJson(rawResponse);
+  } catch {
+    output = readFindingsPrefix(rawResponse);
+    if (!output) {
+      throw new ReviewError('Could not extract valid JSON from the AI response. Please retry.', 502, true);
+    }
+    mode = 'findings';
+  }
+
+  // A malformed response must not silently turn into a perfect review.
+  if (!Array.isArray(output?.issues) || output.issues.some(issue => !issue ||
+      !['title', 'explanation', 'suggestion'].every(key =>
+        typeof issue[key] === 'string' && issue[key].trim()))) {
+    throw new ReviewError('The AI returned incomplete findings. Please retry.', 502, true);
+  }
+
+  const { issues } = output;
+  const lines = sourceCode.split('\n').length;
+  for (const issue of issues) {
+    if (!Number.isInteger(issue.line) || issue.line < 1 || issue.line > lines) issue.line = null;
+  }
+
+  const scoreBreakdown = calculateScoreBreakdown({ sourceCode, issues });
+  const review = {
+    summary: typeof output.summary === 'string' && output.summary.trim()
+      ? output.summary : buildFallbackSummary(issues),
+    issues,
+    strengths: Array.isArray(output.strengths)
+      ? output.strengths.filter(value => typeof value === 'string') : [],
+    improvedCode: '',
+    reviewMode: mode,
+    scoreBreakdown,
+    score: calculateFinalScore(scoreBreakdown),
+  };
+
+  try {
+    validateAIOutput(review);
+  } catch {
+    throw new ReviewError('The AI returned invalid findings. Please retry.', 502, true);
+  }
+
+  if (mode === 'edits') {
+    review.improvedCode = applySuggestedEdits(sourceCode, output.edits);
+  } else if (mode === 'full') {
+    review.improvedCode = typeof output.improvedCode === 'string' && output.improvedCode.trim()
+      ? output.improvedCode : buildImprovedCode({ sourceCode, issues });
+  }
+  return review;
+}
+
+async function generateReview({ language, sourceCode }, provider = getAIProvider()) {
+  async function requestReview(mode, timeoutMs) {
+    const prompt = buildReviewPrompt({ language, sourceCode, mode });
+    const raw = await provider.complete(prompt, { mode, timeoutMs });
+    return parseReview(raw, sourceCode, mode);
+  }
+
+  try {
+    return await requestReview(initialReviewMode(sourceCode), 90000);
+  } catch (error) {
+    if (!error.retryable) throw error;
+    // Retry once with a smaller response, never with a truncated input.
+    return requestReview('findings', 60000);
+  }
+}
+
+module.exports = { generateReview };
