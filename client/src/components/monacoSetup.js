@@ -85,6 +85,7 @@ editor.defineTheme('review-dark', {
   colors: {
     'editor.background': '#1A1D28',
     'editor.foreground': '#E7E8ED',
+    'editor.placeholder.foreground': '#ADB7CC',
     'editor.lineHighlightBackground': '#212534',
     'editorLineNumber.foreground': '#82899F',
     'editorLineNumber.activeForeground': '#F2B84B',
@@ -92,6 +93,13 @@ editor.defineTheme('review-dark', {
     'editor.selectionBackground': '#384A71',
     'editorIndentGuide.background1': '#2D3243',
     'editorWidget.background': '#212433',
+    'menu.background': '#242938',
+    'menu.foreground': '#F5F7FF',
+    'menu.border': '#73819C',
+    'menu.separatorBackground': '#515D75',
+    'menu.selectionBackground': '#F2B84B',
+    'menu.selectionForeground': '#1A1400',
+    'menu.selectionBorder': '#FFE3A3',
     'focusBorder': '#F2B84B',
   },
 });
