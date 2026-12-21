@@ -56,7 +56,7 @@ function ReviewPage() {
       <h1>Review your code</h1>
 
       <p className="page-subtitle">
-        Paste a snippet, pick the language, and get a structured review.
+        Choose the language, paste a snippet, and get a structured review.
       </p>
       {githubFile && <div className="github-context">GitHub file: <strong>{githubFile}</strong></div>}
 
