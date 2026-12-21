@@ -1,6 +1,12 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { LANGUAGE_LABELS } from '../utils/languageMismatch';
 import './CodeEditor.css';
+
+function insertText(control, text) {
+  if (!text || !control || control.getRawOptions().readOnly) return;
+  control.focus();
+  control.trigger('keyboard', 'paste', { text });
+}
 
 function CodeEditor({ value, language, onChange, readOnly, warning }) {
   const host = useRef(null);
@@ -11,8 +17,44 @@ function CodeEditor({ value, language, onChange, readOnly, warning }) {
   const [wrap, setWrap] = useState(true);
   const [cursor, setCursor] = useState({ lineNumber: 1, column: 1 });
   const [lineCount, setLineCount] = useState(1);
+  const [pasteHint, setPasteHint] = useState('');
+  const pendingPaste = useRef(null);
 
   const notifyChange = useEffectEvent((text) => onChange(text));
+
+  // Only an explicit Paste command needs to request clipboard access.
+  // A native paste event already contains the text, even if access is denied.
+  const pasteFromClipboard = useCallback(async () => {
+    const control = instance.current;
+    if (!control || control.getRawOptions().readOnly || pendingPaste.current) return;
+    const request = {};
+    pendingPaste.current = request;
+    let text;
+    try {
+      text = await navigator.clipboard?.readText?.();
+    } catch {
+      // The browser can block clipboard reads or omit the API entirely.
+    }
+    if (pendingPaste.current !== request) return;
+    pendingPaste.current = null;
+    if (text) insertText(control, text);
+    else setPasteHint(text === '' ? 'The clipboard has no text.' : 'Automatic paste is blocked.');
+  }, []);
+
+  function handlePaste(event) {
+    // Leave Find and Replace inputs and the loading textarea to the browser.
+    if (readOnly || !event.target.matches('textarea.inputarea')) return;
+    const text = event.clipboardData?.getData('text/plain');
+    if (!text) return;
+    event.preventDefault();
+    event.stopPropagation();
+    insertText(instance.current, text);
+  }
+
+  function cancelPaste() {
+    setPasteHint('');
+    instance.current?.focus();
+  }
 
   // Read the latest draft when the lazy import finishes, including any code
   // typed or pasted into the plain text field while Monaco was loading.
@@ -24,6 +66,9 @@ function CodeEditor({ value, language, onChange, readOnly, warning }) {
       ariaLabel: 'Code',
       placeholder: 'Paste your code here...',
       readOnly,
+      // Use the browser's textarea input path across Chromium versions.
+      editContext: false,
+      pasteAs: { enabled: false },
       automaticLayout: true,
       minimap: { enabled: false },
       stickyScroll: { enabled: false },
@@ -46,6 +91,8 @@ function CodeEditor({ value, language, onChange, readOnly, warning }) {
     setLineCount(model.getLineCount());
     control.onDidChangeCursorPosition(({ position }) => setCursor(position));
     control.onDidChangeModelContent(() => {
+      pendingPaste.current = null;
+      setPasteHint('');
       setLineCount(model.getLineCount());
       notifyChange(model.getValue());
     });
@@ -70,6 +117,7 @@ function CodeEditor({ value, language, onChange, readOnly, warning }) {
       .catch(() => { if (active) setFailed(true); });
     return () => {
       active = false;
+      pendingPaste.current = null;
       instance.current?.dispose();
       instance.current = null;
     };
@@ -77,6 +125,14 @@ function CodeEditor({ value, language, onChange, readOnly, warning }) {
 
   useEffect(() => {
     if (!monaco) return;
+    // Monaco's built-in menu silently drops denied clipboard reads.
+    const command = monaco.editor.registerCommand('editor.action.clipboardPasteAction', pasteFromClipboard);
+    return () => command.dispose();
+  }, [monaco, pasteFromClipboard]);
+
+  useEffect(() => {
+    if (!monaco) return;
+    if (readOnly) pendingPaste.current = null;
     const control = instance.current;
     const model = control.getModel();
     const id = monaco.editorLanguage(language);
@@ -106,6 +162,13 @@ function CodeEditor({ value, language, onChange, readOnly, warning }) {
           <>
             <span className="code-lines">{lineCount} {lineCount === 1 ? 'line' : 'lines'}</span>
             <span className="code-position">Ln {cursor.lineNumber}, Col {cursor.column}</span>
+            <button type="button" onClick={pasteFromClipboard} disabled={readOnly} title="Paste code from clipboard">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="8" y="3" width="8" height="5" rx="1" />
+                <path d="M8 5H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-3M8 12h8m-8 4h6" />
+              </svg>
+              Paste
+            </button>
             <button type="button" aria-pressed={wrap} onClick={() => setWrap(!wrap)} title="Toggle word wrap">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M3 5h18M3 11h14a4 4 0 0 1 0 8h-4m3-3-3 3 3 3M3 18h5" />
@@ -122,8 +185,27 @@ function CodeEditor({ value, language, onChange, readOnly, warning }) {
         )}
         {failed && <span role="status">Plain text mode</span>}
       </div>
+      {pasteHint && !readOnly && (
+        <div className="code-paste" onBlur={event => {
+          if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setPasteHint('');
+        }}>
+          <label>
+            {pasteHint} Press Ctrl+V (⌘V on Mac) or right-click and choose Paste here.
+            <textarea
+              autoFocus
+              rows={2}
+              aria-label="Paste code here"
+              placeholder="Paste code here"
+              spellCheck="false"
+              onChange={event => insertText(instance.current, event.target.value)}
+              onKeyDown={event => { if (event.key === 'Escape') cancelPaste(); }}
+            />
+          </label>
+          <button type="button" onClick={cancelPaste}>Cancel</button>
+        </div>
+      )}
       <div className="code-surface">
-        <div className="code-host" ref={host} />
+        <div className="code-host" ref={host} onPasteCapture={handlePaste} />
         {!monaco && (
           <textarea
             ref={fallback}
