@@ -104,7 +104,7 @@ test.each([
   const review = await generateReview(scheduler, gemini);
   expect(global.fetch).toHaveBeenCalledTimes(2);
   expect(request(1).contents[0].parts[0].text.endsWith(scheduler.sourceCode)).toBe(true);
-  expect(request(1).generationConfig.responseJsonSchema.required).toEqual(['summary', 'issues', 'strengths', 'edits']);
+  expect(request(1).generationConfig.responseJsonSchema.required).toEqual(['summary', 'issues', 'strengths', 'complexity', 'edits']);
   expect(review).toMatchObject({ ...findings, improvedCode: '', reviewMode: 'findings' });
 });
 
