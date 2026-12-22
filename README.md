@@ -1,119 +1,223 @@
 # AI Code Review System
 
-A full-stack web app where a user pastes source code and receives a structured,
-AI-generated code review: overall score, bugs, security issues, performance
-issues, style issues, best-practice suggestions, and a suggested improved
-version of the code. Reviews are saved and can be revisited or deleted.
-Includes JWT authentication (register/login).
+A full-stack web app that reviews source code with AI. Paste a snippet or open a file from a public GitHub repository to get a score, categorised issues, complexity analysis and a suggested fix.
 
-## Tech stack
+![Node.js](https://img.shields.io/badge/Node.js-22-339933?logo=node.js&logoColor=white)
+![Express](https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)
+![MongoDB](https://img.shields.io/badge/MongoDB-Mongoose%209-47A248?logo=mongodb&logoColor=white)
 
-- **Backend:** Node.js, Express.js
-- **Database:** MongoDB, Mongoose
-- **Frontend:** React, Vite
-- **AI:** Pluggable provider layer — local/free (Ollama) by default, swappable
-  for a hosted API later without touching the rest of the app
-- **Auth:** JWT + bcrypt-hashed passwords
-- **Security:** Helmet, CORS restricted to a known origin, rate limiting
-- **Testing:** Jest + Supertest (`npm test` in `server/`), plus a Postman
-  collection for manual/exploratory testing
+<!-- Add screenshots here, for example:
+![Review page](docs/review.png)
+![Dashboard](docs/dashboard.png)
+-->
 
-## Project status
+## Features
 
-All 16 planned phases complete: setup, Express, MongoDB, the Review model,
-the REST API, Postman testing, the React frontend, frontend↔backend wiring,
-the AI provider abstraction, AI-generated reviews, saving AI reviews,
-UI wiring, authentication, security hardening, automated tests, and
-production static serving.
+- **Structured AI reviews:** bugs, security, performance and style issues, each with a severity, explanation and suggested fix
+- **Weighted scoring:** an overall score out of 100 with a five-part breakdown
+- **Complexity analysis:** time and space estimates, compared between the original and suggested code
+- **Suggested improved code:** side-by-side comparison and one-click copy
+- **Code editor:** Monaco-based, with issue highlighting and jump-to-line
+- **Input checks:** rejects non-code and unsupported languages, and warns on a language mismatch
+- **GitHub import:** browse up to 12 source files from a public repository and review any of them
+- **History and dashboard:** saved reviews, average and best scores, and recurring issue types
+- **Pluggable AI provider:** local models through Ollama, or Google Gemini
 
-## Project structure
+**Supported languages:** JavaScript, TypeScript, Python, Java, C++ and Go
 
-```
-ai-code-review-system/
-├── client/                # React + Vite frontend
-│   └── src/
-│       ├── components/    # Layout, ReviewResult
-│       ├── pages/         # ReviewPage, HistoryPage
-│       └── services/      # api.js (fetch wrapper), reviewService.js
-├── server/
-│   ├── tests/             # Jest test suite
-│   ├── postman/           # Postman collection
-│   └── src/
-│       ├── config/        # env loading, DB connection
-│       ├── controllers/   # Request handlers
-│       ├── middleware/    # Error handling, validation, auth, rate limiting
-│       ├── models/        # Review, User
-│       ├── routes/        # reviews, auth
-│       ├── services/      # AI provider abstraction, prompt builder, review service
-│       ├── utils/         # extractJson, validateAIOutput, token
-│       ├── app.js         # Express app config
-│       └── server.js      # Entry point
-├── .env.example
-├── .gitignore
-└── README.md
+## Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | React 19, Vite, React Router, Monaco Editor |
+| Backend | Node.js, Express 5 |
+| Database | MongoDB, Mongoose |
+| AI | Ollama (default), Google Gemini |
+| Authentication | JSON Web Tokens, bcrypt |
+| Security | Helmet, CORS, rate limiting |
+| Testing | Jest, Supertest, Node test runner |
+| Tooling | GitHub Actions, Oxlint, Postman |
+
+## How It Works
+
+```text
+React client ──> Express API ──> Input validation ──> AI provider (Ollama / Gemini)
+                      │                                        │
+                      └──────────── MongoDB <── Parse, validate and score
 ```
 
-## Local development
+1. The server checks that the input is code in a supported language.
+2. The AI provider returns structured findings.
+3. The server validates the response and calculates the score from issue severity and source-code checks.
+4. Suggested JavaScript and TypeScript is parsed for syntax errors. Submitted code is never executed.
+5. The review is saved to the user's history.
 
-Two terminals, with MongoDB running (locally or Atlas) and, optionally,
-Ollama running locally for real AI reviews:
+Files over 6,000 characters or 180 lines receive targeted edits instead of a full rewrite.
+
+### Scoring
+
+| Category | Weight |
+|---|---|
+| Correctness | 30% |
+| Security | 25% |
+| Performance | 15% |
+| Maintainability | 15% |
+| Code Quality | 15% |
+
+## Getting Started
+
+### Prerequisites
+
+- [Node.js](https://nodejs.org/) 22
+- [MongoDB](https://www.mongodb.com/), local or Atlas
+- One AI provider: [Ollama](https://ollama.com/) installed locally, or a [Gemini API key](https://aistudio.google.com/apikey)
+
+### Installation
 
 ```bash
-# Terminal 1 — backend
+git clone https://github.com/<your-username>/AI-CODE-REVIEWER.git
+cd AI-CODE-REVIEWER
+```
+
+**Backend**
+
+```bash
 cd server
 npm install
-cp ../.env.example .env   # fill in real values
-npm run dev               # http://localhost:5000
+cp ../.env.example .env    # then edit the values
+npm run dev                # http://localhost:5000
+```
 
-# Terminal 2 — frontend
+**Frontend** (in a second terminal, from the project root)
+
+```bash
 cd client
 npm install
 cp .env.example .env
 npm run dev                # http://localhost:5173
 ```
 
-## Continuous integration
-
-GitHub Actions runs the backend Jest test suite, frontend linting, and the production frontend build on pushes and pull requests to `main`/`master`.
-
-## Running tests
+If you use Ollama, download the model first:
 
 ```bash
+ollama pull codellama
+```
+
+## Environment Variables
+
+### Server (`server/.env`)
+
+| Variable | Description | Default |
+|---|---|---|
+| `PORT` | API port | `5000` |
+| `NODE_ENV` | Environment mode | `development` |
+| `CORS_ORIGIN` | Allowed frontend origin | `http://localhost:5173` |
+| `MONGODB_URI` | MongoDB connection string | Required |
+| `JWT_SECRET` | Secret used to sign tokens | Required |
+| `JWT_EXPIRES_IN` | Token lifetime | `7d` |
+| `AI_PROVIDER` | `ollama` or `gemini` | `ollama` |
+| `OLLAMA_BASE_URL` | Ollama server address | `http://127.0.0.1:11434` |
+| `OLLAMA_MODEL` | Ollama model name | `codellama` |
+| `GEMINI_API_KEY` | Required when using Gemini | None |
+| `GEMINI_MODEL` | Gemini model name | `gemini-2.5-flash` |
+
+### Client (`client/.env`)
+
+| Variable | Description | Default |
+|---|---|---|
+| `VITE_API_BASE_URL` | Backend API base URL | `http://localhost:5000/api` |
+
+## API Reference
+
+Protected routes require the header `Authorization: Bearer <token>`.
+
+| Method | Endpoint | Description | Auth |
+|---|---|---|---|
+| `GET` | `/api/health` | Health check | No |
+| `POST` | `/api/auth/register` | Create an account | No |
+| `POST` | `/api/auth/login` | Log in and receive a token | No |
+| `GET` | `/api/auth/me` | Current user | Yes |
+| `POST` | `/api/reviews` | Create a review | Yes |
+| `GET` | `/api/reviews` | List your reviews | Yes |
+| `GET` | `/api/reviews/:id` | Get one review | Yes |
+| `POST` | `/api/reviews/:id/suggested-code` | Generate suggested code | Yes |
+| `DELETE` | `/api/reviews/:id` | Delete a review | Yes |
+| `GET` | `/api/github/repository?url=` | Fetch files from a public repository | Yes |
+
+**Example request**
+
+```json
+POST /api/reviews
+{
+  "language": "javascript",
+  "sourceCode": "function add(a, b) { return a - b; }"
+}
+```
+
+**Limits:** 300 requests per 15 minutes overall, 20 AI requests per 15 minutes, and a 1 MB request body.
+
+## Testing
+
+```bash
+# Backend
 cd server
 npm test
+
+# Frontend (from the project root)
+cd client
+npm test
+npm run lint
+npm run build
+```
+
+On pushes and pull requests to `main` or `master`, GitHub Actions runs the backend tests, frontend lint and frontend build.
+
+## Project Structure
+
+```text
+.
+├── .github/workflows/     # CI pipeline
+├── client/                # React + Vite frontend
+│   ├── src/
+│   │   ├── components/    # Editor, review results, layout
+│   │   ├── context/       # Authentication state
+│   │   ├── pages/         # Review, Dashboard, History, GitHub, Login, Register
+│   │   ├── services/      # API client
+│   │   └── utils/         # Client-side helpers
+│   └── tests/
+├── server/
+│   ├── postman/           # Postman collection
+│   ├── review-input/      # Input rules shared by client and server
+│   ├── src/
+│   │   ├── config/        # Environment and database
+│   │   ├── controllers/   # Request handlers
+│   │   ├── middleware/    # Auth, validation, errors, rate limits
+│   │   ├── models/        # User and Review schemas
+│   │   ├── routes/        # API routes
+│   │   ├── services/      # AI providers, prompts, review logic
+│   │   └── utils/         # Scoring, parsing, tokens
+│   └── tests/
+└── .env.example
 ```
 
 ## Deployment
 
-This is set up to deploy as a **single service**: the Express server serves
-the built React app directly, so you only need to host one process.
+Deploy the frontend and backend as two services.
 
-```bash
-# 1. Build the frontend
-cd client
-npm install
-npm run build          # outputs to client/dist
+1. **Backend:** deploy `server/` to a Node host. Set the server environment variables, with `NODE_ENV=production` and `CORS_ORIGIN` set to the frontend URL. Use `npm start`.
+2. **Frontend:** build `client/` with `VITE_API_BASE_URL` set to the backend URL ending in `/api`, then serve `client/dist` from a static host.
 
-# 2. Set production env vars for the server (see .env.example), plus:
-#    NODE_ENV=production
-#    CORS_ORIGIN doesn't matter in this mode (same-origin), but leave it set
-#    MONGODB_URI pointing at your production database (e.g. MongoDB Atlas)
-#    JWT_SECRET set to a real, long random value — never reuse the example
+The client depends on `server/review-input`, so the frontend build needs the whole repository, not only the `client/` folder. The static host should also serve `index.html` for all client-side routes.
 
-# 3. Start the server
-cd ../server
-npm install
-npm start               # serves the API AND client/dist together
-```
+For hosted deployments, use Gemini unless your server can reach an Ollama instance.
 
-Any platform that can run a Node process (Render, Railway, a VPS, etc.) works
-for this — there's nothing platform-specific in the code. Just make sure
-`client/dist` exists (from step 1) before starting the server, and that your
-`MONGODB_URI` and `JWT_SECRET` are set as real environment variables in that
-platform's dashboard, not committed to the repo.
+## Known Limitations
 
-If you'd rather host the frontend and backend as two separate services
-(e.g. frontend on a static host, backend on its own server), that also works
-without code changes — just set `CORS_ORIGIN` on the backend to the deployed
-frontend's real URL, and `VITE_API_BASE_URL` in the frontend's build-time env
-to the deployed backend's real URL.
+- GitHub import works with public repositories only and is subject to GitHub's unauthenticated rate limit.
+- AI findings can be wrong or incomplete. Review and test suggested code before using it.
+
+## Author
+
+**Aditya**
