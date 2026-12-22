@@ -7,6 +7,7 @@ const ReviewError = require('./reviewError');
 const extractJson = require('../utils/extractJson');
 const validateAIOutput = require('../utils/validateAIOutput');
 const normalizeComplexity = require('../utils/normalizeComplexity');
+const { withComparison, recoverSuggestion } = require('./suggestionComparison');
 const buildImprovedCode = require('../utils/buildImprovedCode');
 const {
   calculateScoreBreakdown,
@@ -48,11 +49,14 @@ function parseReview(rawResponse, sourceCode, language, mode) {
   try {
     output = extractJson(rawResponse);
   } catch {
-    output = readFindingsPrefix(rawResponse);
+    output = recoverSuggestion(rawResponse);
     if (!output) {
-      throw new ReviewError('Could not extract valid JSON from the AI response. Please retry.', 502, true);
+      output = readFindingsPrefix(rawResponse);
+      mode = 'findings';
+      if (!output) {
+        throw new ReviewError('Could not extract valid JSON from the AI response. Please retry.', 502, true);
+      }
     }
-    mode = 'findings';
   }
 
   // A malformed response must not silently turn into a perfect review.
@@ -91,11 +95,13 @@ function parseReview(rawResponse, sourceCode, language, mode) {
   if (mode === 'full') {
     const code = output.improvedCode || buildImprovedCode({ sourceCode, issues });
     if (isUsable(code, sourceCode, language)) review.improvedCode = code;
+    // A local fallback was never analyzed by the provider.
+    if (!output.improvedCode) return review;
   } else {
     const edits = applySuggestedEdits(sourceCode, output.edits, language);
     if (edits) Object.assign(review, edits);
   }
-  return review;
+  return withComparison(review, review.complexity, output.suggestedComplexity);
 }
 
 async function generateReview({ language, sourceCode }, provider = getAIProvider()) {
@@ -117,7 +123,7 @@ async function generateReview({ language, sourceCode }, provider = getAIProvider
   if (!review.improvedCode && review.issues.length) {
     try {
       const suggestion = await generateSuggestedCode(
-        { language, sourceCode, issues: review.issues }, provider, { afterReview: true }
+        { language, sourceCode, issues: review.issues, complexity: review.complexity }, provider, { afterReview: true }
       );
       Object.assign(review, suggestion);
     } catch (error) {

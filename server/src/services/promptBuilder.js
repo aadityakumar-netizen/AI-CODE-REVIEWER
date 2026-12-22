@@ -25,6 +25,18 @@ Return an empty edits array when there are no safe local changes.`;
 }
 
 
+const comparisonRules = `For suggestedComplexity, analyze the actual corrected file or the result of applying ALL returned edits. Do not assume a proposed optimization was implemented.
+Copy the original scope string exactly. Analyze the same operation, inputs and assumptions. Estimate worst-case time and peak auxiliary space (including the call stack, excluding input and output) in plain Big O. Use the same variables and notation as the original.
+Explain each bound in one short sentence based on the corrected code. Prefer identical bounds when only constant factors change. Never claim a measured speedup. For missing changes, a different operation or unknown costs, set the affected bounds to null and explain why.`;
+
+const comparisonField = `"suggestedComplexity": {
+    "scope": "exact copy of the original scope",
+    "time": "Big O expression or null",
+    "timeReason": "dominant work in the corrected code",
+    "space": "Big O expression or null",
+    "spaceReason": "peak extra storage in the corrected code"
+  }`;
+
 function buildReviewPrompt({ language, sourceCode, mode = 'full' }) {
   const codeField = mode === 'full'
     ? ',\n  "improvedCode": "corrected source code"'
@@ -58,11 +70,12 @@ ${mode === 'full' ? fullRewriteRules : compactRules(mode)}
 
 Performance rules:
 - Report expensive operations only when they are actually present and meaningful.
-- Estimate worst-case time and peak auxiliary space of the ORIGINAL code, even when there are no issues. Do not analyze the proposed fix in these fields.
+- In complexity, estimate worst-case time and peak auxiliary space of the ORIGINAL code, even when there are no issues.
 - Scope the analysis to one call of the main operation. For independent functions, pick a significant operation and name it. Define every input-size variable and any assumptions in scope.
 - Use plain Big O notation such as O(1), O(n log n), O(V + E) or O(n^2). Account for hidden costs of library calls, loop bounds and recursion. Count temporary storage and the call stack, excluding input and returned output.
 - If a bound depends on unknown calls, data, services or termination, use null for that bound and explain why. Never invent a cost or treat an unknown operation as constant.
 - Give one concrete optimization with its time/space trade-off if justified. Use null when no improvement is supported. Keep each explanation to one short sentence.
+${comparisonRules}
 
 Issue rules:
 - Use type: bug, security, performance, or style.
@@ -98,27 +111,35 @@ Required structure:
     "space": "Big O expression or null",
     "spaceReason": "peak extra storage or why space is unknown",
     "optimization": "specific improvement and trade-off or null"
-  }${codeField}
+  }${codeField},
+  ${comparisonField}
 }
 
 CODE TO REVIEW:
 ${sourceCode}`;
 }
 
-function buildSuggestionPrompt({ language, sourceCode, issues }, mode) {
+function buildSuggestionPrompt({ language, sourceCode, issues, complexity }, mode) {
   let file = sourceCode;
   let format;
+  const extra = complexity?.scope ? ', ' + comparisonField : '';
   if (mode === 'lineEdits') {
     file = sourceCode.split(/\r?\n/).map((line, i) => `${i + 1}|${line}`).join('\n');
     format = `The file is numbered as line|source. Supply up to five independent, non-overlapping fixes.
 For each, choose an inclusive range of 1 to 40 lines. Copy the exact first and last non-blank boundary lines into firstLine and lastLine, excluding the numeric prefixes. For a one-line edit repeat the same line twice.
 Put the complete replacement lines in after, including indentation. Do not number the replacement. Preserve unrelated code. Limit each replacement to 4000 characters.
-Return only JSON of the form {"edits":[{"startLine":1,"endLine":1,"firstLine":"original","lastLine":"original","after":"replacement"}]}.`;
+Return only JSON of the form {"edits":[{"startLine":1,"endLine":1,"firstLine":"original","lastLine":"original","after":"replacement"}]${extra}}.`;
   } else if (mode === 'editsOnly') {
     format = `${compactRules(mode)}
-Return only JSON of the form {"edits":[{"before":"exact original text","after":"replacement text"}]}.`;
+Return only JSON of the form {"edits":[{"before":"exact original text","after":"replacement text"}]${extra}}.`;
   } else {
-    format = 'Return the entire corrected file in one Markdown code block starting with three backticks and ending with three backticks on their own line. No JSON, explanations, omissions or ellipses. Preserve unaffected code.';
+    format = 'Return the entire corrected file in one Markdown code block starting with three backticks and ending with three backticks on their own line. Preserve unaffected code. No omissions or ellipses.';
+    format += extra
+      ? ` After the closing fence, on a new line append this single JSON object without a fence, outside the code: {${comparisonField}}`
+      : ' No JSON or explanations.';
+  }
+  if (extra) {
+    format += `\n${comparisonRules}\nOriginal complexity: ${JSON.stringify(complexity)}`;
   }
 
   return `Produce corrected source for this existing code review. Do not repeat the review or score.

@@ -2,6 +2,7 @@ const getAIProvider = require('./aiProviders');
 const { buildSuggestionPrompt } = require('./promptBuilder');
 const { initialReviewMode } = require('./reviewFormat');
 const { applySuggestedEdits, isUsable } = require('./codeEdits');
+const { withComparison, recoverSuggestion } = require('./suggestionComparison');
 const ReviewError = require('./reviewError');
 
 // A code-only reply has more room than the original issue report plus code.
@@ -10,27 +11,41 @@ function recoveryMode(sourceCode) {
   return sourceCode.length <= 12000 ? 'code' : 'lineEdits';
 }
 
-function readCodeBlock(raw) {
-  const block = raw.trim().match(/^```[^\r\n`]*\r?\n([\s\S]*?)\r?\n```$/);
-  return block?.[1];
+function readCodeBlock(raw, compare) {
+  const block = raw.trim().match(/^```[^\r\n`]*\r?\n([\s\S]*?)\r?\n```(?:\s*\r?\n([\s\S]*))?$/);
+  if (!block) return null;
+  const result = { improvedCode: block[1] };
+  if (block[2]) {
+    const tail = block[2].trim().replace(/^```json\s*/i, '').replace(/\s*```$/, '');
+    if (!compare || !/^\{\s*"suggestedComplexity"\s*:/.test(tail)) return null;
+    try {
+      result.suggestedComplexity = JSON.parse(tail).suggestedComplexity;
+    } catch {
+      // A missing or malformed estimate does not invalidate the fenced code.
+    }
+  }
+  return result;
 }
 
 async function requestSuggestion(review, provider, mode, timeoutMs) {
-  const { sourceCode, language } = review;
-  const raw = await provider.complete(buildSuggestionPrompt(review, mode), { mode, timeoutMs });
+  const { sourceCode, language, complexity } = review;
+  const compare = Boolean(complexity?.scope);
+  const raw = await provider.complete(buildSuggestionPrompt(review, mode), { mode, timeoutMs, compare });
   if (typeof raw !== 'string') return null;
   if (mode === 'code') {
-    const improvedCode = readCodeBlock(raw);
-    return isUsable(improvedCode, sourceCode, language) ? { improvedCode, reviewMode: 'full' } : null;
+    const block = readCodeBlock(raw, compare);
+    if (!isUsable(block?.improvedCode, sourceCode, language)) return null;
+    return withComparison({ improvedCode: block.improvedCode, reviewMode: 'full' }, complexity, block.suggestedComplexity);
   }
 
-  let edits;
+  let output;
   try {
-    edits = JSON.parse(raw.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, '$1'))?.edits;
+    output = JSON.parse(raw.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, '$1'));
   } catch {
-    return null;
+    output = recoverSuggestion(raw);
   }
-  return applySuggestedEdits(sourceCode, edits, language, mode === 'lineEdits');
+  const suggestion = applySuggestedEdits(sourceCode, output?.edits, language, mode === 'lineEdits');
+  return withComparison(suggestion, complexity, output?.suggestedComplexity);
 }
 
 // The initial review already consumed one request. Only a button click

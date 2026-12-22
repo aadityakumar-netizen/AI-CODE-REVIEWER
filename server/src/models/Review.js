@@ -127,6 +127,7 @@ const reviewSchema = new mongoose.Schema(
     },
 
     complexity: complexitySchema,
+    suggestedComplexity: complexitySchema,
 
     issues: {
       type: [issueSchema],

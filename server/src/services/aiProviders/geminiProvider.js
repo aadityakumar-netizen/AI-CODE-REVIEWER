@@ -1,8 +1,9 @@
 const env = require('../../config/env');
 const { reviewSchema } = require('../reviewFormat');
+const { hasCompleteSuggestion } = require('../suggestionComparison');
 const ReviewError = require('../reviewError');
 
-async function complete(prompt, { mode = 'full', timeoutMs = 90000 } = {}) {
+async function complete(prompt, { mode = 'full', timeoutMs = 90000, compare = false } = {}) {
   if (!env.geminiApiKey) throw new ReviewError('The AI service is not configured.', 503);
 
   const model = env.geminiModel;
@@ -12,7 +13,7 @@ async function complete(prompt, { mode = 'full', timeoutMs = 90000 } = {}) {
     maxOutputTokens: 8000,
     responseMimeType: mode === 'code' ? 'text/plain' : 'application/json',
   };
-  if (mode !== 'code') generationConfig.responseJsonSchema = reviewSchema(mode);
+  if (mode !== 'code') generationConfig.responseJsonSchema = reviewSchema(mode, compare);
   if (model.startsWith('gemini-2.5-')) {
     generationConfig.thinkingConfig = { thinkingBudget: mode === 'findings' ? 1024 : 2048 };
   }
@@ -55,16 +56,16 @@ async function complete(prompt, { mode = 'full', timeoutMs = 90000 } = {}) {
   }
 
   const candidate = data?.candidates?.[0];
-  if (candidate?.finishReason === 'MAX_TOKENS') {
-    throw new ReviewError('The AI response was too long. Try reviewing a smaller section.', 502, true);
-  }
-  if (data?.promptFeedback?.blockReason || (candidate?.finishReason && candidate.finishReason !== 'STOP')) {
+  if (data?.promptFeedback?.blockReason || (candidate?.finishReason && !['STOP', 'MAX_TOKENS'].includes(candidate.finishReason))) {
     throw new ReviewError('Gemini could not complete a review for this submission.', 422);
   }
   const result = candidate?.content?.parts
     ?.filter(part => !part.thought)
     .map(part => part.text || '')
     .join('').trim();
+  if (candidate?.finishReason === 'MAX_TOKENS' && !hasCompleteSuggestion(result, mode)) {
+    throw new ReviewError('The AI response was too long. Try reviewing a smaller section.', 502, true);
+  }
   if (!result) throw new ReviewError('The AI returned an empty review. Please try again.', 502, true);
   return result;
 }

@@ -21,33 +21,36 @@ const issue = record({
 });
 
 const nullableText = { type: ['string', 'null'] };
-const complexity = record({
+const bounds = {
   scope: text,
   time: nullableText,
   timeReason: text,
   space: nullableText,
   spaceReason: text,
-  optimization: nullableText,
-});
+};
+const complexity = record({ ...bounds, optimization: nullableText });
+const suggestedComplexity = record(bounds);
 
-function reviewSchema(mode) {
-  const fields = {
+function reviewSchema(mode, compare = false) {
+  const suggestionOnly = mode === 'editsOnly' || mode === 'lineEdits';
+  const fields = suggestionOnly ? {} : {
     summary: text,
     issues: { type: 'array', items: issue },
     strengths: { type: 'array', items: text },
     complexity,
   };
-  if (mode === 'full') fields.improvedCode = text;
-  if (mode === 'lineEdits') {
+  if (mode === 'full') {
+    fields.improvedCode = text;
+  } else if (mode === 'lineEdits') {
     const number = { type: 'integer' };
-    return record({ edits: { type: 'array', items: record({
+    fields.edits = { type: 'array', items: record({
       startLine: number, endLine: number, firstLine: text, lastLine: text, after: text,
-    }) } });
-  }
-  if (mode === 'edits' || mode === 'editsOnly' || mode === 'findings') {
+    }) };
+  } else {
     fields.edits = { type: 'array', items: record({ before: text, after: text }) };
-    if (mode === 'editsOnly') return record({ edits: fields.edits });
   }
+  // Keep this last so an incomplete estimate cannot cost us a complete fix.
+  if (!suggestionOnly || compare) fields.suggestedComplexity = suggestedComplexity;
   return record(fields);
 }
 
