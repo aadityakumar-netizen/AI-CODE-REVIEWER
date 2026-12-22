@@ -15,6 +15,8 @@ import 'monaco-editor/editor/contrib/suggest/browser/suggestController';
 // The lazy TypeScript service also uses these contributions. Register them
 // before creating the first editor so reopening a GitHub file works too.
 import 'monaco-editor/features/codelens/register';
+// Register the outline service before TypeScript loads diff breadcrumbs.
+import 'monaco-editor/features/documentSymbols/register';
 import 'monaco-editor/features/dropOrPasteInto/register';
 import 'monaco-editor/features/bracketMatching/register';
 import 'monaco-editor/features/clipboard/register';
@@ -92,6 +94,10 @@ editor.defineTheme('review-dark', {
     'editorCursor.foreground': '#F2B84B',
     'editor.selectionBackground': '#384A71',
     'editorIndentGuide.background1': '#2D3243',
+    'diffEditor.insertedLineBackground': '#35C7881F',
+    'diffEditor.insertedTextBackground': '#35C78840',
+    'diffEditor.removedLineBackground': '#F4697B22',
+    'diffEditor.removedTextBackground': '#F4697B40',
     'editorWidget.background': '#212433',
     'menu.background': '#242938',
     'menu.foreground': '#F5F7FF',
