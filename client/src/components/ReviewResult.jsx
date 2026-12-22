@@ -49,8 +49,7 @@ function getScoreLevel(score) {
   return 'very-poor';
 }
 
-function SuggestedCode({ review }) {
-  const [suggestion, setSuggestion] = React.useState(null);
+function SuggestedCode({ review, suggestion, setSuggestion }) {
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState('');
   const [copyStatus, setCopyStatus] = React.useState('Copy code');
@@ -106,7 +105,14 @@ function SuggestedCode({ review }) {
             ) : reviewMode === 'edits' ? 'This copy includes targeted edits. ' : ''}
             Review the changes and run your tests before using this code.
           </p>
-          {suggestion && <p className="suggestion-note" role="status">Saved to this review in History.</p>}
+          {suggestion && (
+            <p className="suggestion-note" role="status">
+              Saved to this review in History.
+              {suggestion.suggestedComplexity && (
+                <> <a className="complexity-link" href="#complexity">View complexity comparison</a></>
+              )}
+            </p>
+          )}
           <pre><code>{improvedCode}</code></pre>
         </>
       ) : (
@@ -193,6 +199,12 @@ function ReviewIssues({ review, onJump }) {
 }
 
 function ReviewResult({ review, onJump }) {
+  // Keep a newly generated suggestion and its estimates tied to one review.
+  return <ReviewContent key={review._id} review={review} onJump={onJump} />;
+}
+
+function ReviewContent({ review, onJump }) {
+  const [suggestion, setSuggestion] = React.useState(null);
   return (
     <div className="review-result">
 
@@ -256,7 +268,7 @@ function ReviewResult({ review, onJump }) {
       {/* Summary */}
       <div className="result-summary"><div><span>AI Summary</span><p>{review.summary}</p></div><div className="issue-count">{review.issues?.length || 0}<small>issues</small></div></div>
 
-      <ComplexityAnalysis review={review} />
+      <ComplexityAnalysis review={review} suggestion={suggestion || review} />
 
       {/* Issues */}
       {review.issues?.length > 0 && (
@@ -276,7 +288,7 @@ function ReviewResult({ review, onJump }) {
         </div>
       )}
 
-      <SuggestedCode key={review._id} review={review} />
+      <SuggestedCode review={review} suggestion={suggestion} setSuggestion={setSuggestion} />
     </div>
   );
 }

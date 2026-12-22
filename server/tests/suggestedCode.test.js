@@ -119,3 +119,47 @@ test('Ollama supports a separate source response without forcing JSON', async ()
   await expect(generateSuggestedCode(saved, ollama)).resolves.toMatchObject({ improvedCode: code });
   expect(body()).not.toHaveProperty('format');
 });
+
+const complexity = {
+  scope: 'One invocation of main.', time: 'O(1)', timeReason: 'One return statement.',
+  space: 'O(1)', spaceReason: 'No additional storage.',
+};
+
+test('Generate saves the comparison with the code, strips metadata from the file and reuses the stored pair', async () => {
+  Review.findOneAndUpdate.mockResolvedValueOnce({ ...saved, complexity });
+  const meta = JSON.stringify({ suggestedComplexity: complexity });
+  global.fetch.mockResolvedValueOnce(reply([block, '```json', meta, '```'].join('\n')));
+  const result = { improvedCode: code, reviewMode: 'full', suggestedComplexity: complexity };
+  const res = await post().expect(200);
+  expect(res.body.data).toEqual(result);
+  expect(Review.updateOne.mock.calls[0][1].$set).toEqual(result);
+  Review.findOneAndUpdate.mockResolvedValueOnce(null);
+  Review.findOne.mockResolvedValueOnce(result);
+  const reused = await post().expect(200);
+  expect(reused.body.data).toEqual(result);
+  expect(Review.findOne.mock.calls[0][1]).toContain('suggestedComplexity');
+  expect(global.fetch).toHaveBeenCalledTimes(1);
+});
+
+test('large suggested code can use exact edits or a numbered retry with the original scope', async () => {
+  const sourceCode = '// filler row\n'.repeat(1000) + saved.sourceCode;
+  const review = { ...saved, sourceCode, complexity };
+  const edit = { before: saved.sourceCode, after: code };
+  const range = { startLine: 1001, endLine: 1001, firstLine: saved.sourceCode, lastLine: saved.sourceCode, after: code };
+  for (const item of [edit, range]) {
+    if (item === range) global.fetch.mockResolvedValueOnce(reply('{"edits":[]}'));
+    global.fetch.mockResolvedValueOnce(reply(JSON.stringify({ edits: [item], suggestedComplexity: complexity })));
+    const result = await generateSuggestedCode(review, gemini);
+    expect(result.suggestedComplexity).toEqual(complexity);
+    expect(result.improvedCode).toBe(sourceCode.replace(saved.sourceCode, code));
+    const request = JSON.parse(global.fetch.mock.calls.at(-1)[1].body);
+    expect(request.generationConfig.responseJsonSchema.required).toEqual(['edits', 'suggestedComplexity']);
+  }
+});
+
+test('a length limit during optional metadata cannot discard completed fenced code', async () => {
+  const response = block + '\n{"suggestedComplexity":{"scope":"part';
+  global.fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ response, done_reason: 'length' }) });
+  expect(await generateSuggestedCode({ ...saved, complexity }, ollama)).toEqual({ improvedCode: code, reviewMode: 'full' });
+  expect(global.fetch).toHaveBeenCalledTimes(1);
+});

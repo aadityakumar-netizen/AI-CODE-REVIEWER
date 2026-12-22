@@ -51,7 +51,7 @@
   color: #c2c8d7;
 }
 
-.complexity-empty a {
+.complexity-link {
   color: var(--color-accent);
   text-underline-offset: 3px;
 }
@@ -71,14 +71,14 @@
   background: var(--color-surface);
 }
 
-.complexity-metrics dt {
+.complexity-label {
   display: flex;
   align-items: center;
   gap: 7px;
   font-weight: 600;
 }
 
-.complexity-metrics svg {
+.complexity-label svg {
   width: 17px;
   height: 17px;
   stroke-width: 1.7;
@@ -88,7 +88,7 @@
   fill: none;
 }
 
-.complexity-metrics strong {
+.complexity-panel strong {
   display: block;
   margin: 6px 0;
   color: #83e1cb;
@@ -104,4 +104,150 @@
   color: var(--color-accent);
   font-size: 14px;
   margin: 0 0 var(--space-1);
+}
+
+.complexity-panel {
+  container-type: inline-size;
+}
+
+.complexity {
+  scroll-margin-top: 5rem;
+}
+
+.complexity-note {
+  display: flex;
+  gap: var(--space-2);
+  justify-content: space-between;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--color-border);
+  color: #c2c8d7;
+  padding: 12px var(--space-3);
+}
+
+.complexity-comparison {
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 100%;
+  text-align: left;
+}
+
+.complexity-comparison th,
+.complexity-comparison td {
+  text-align: left;
+  vertical-align: top;
+  padding: 14px var(--space-3);
+}
+
+.complexity-comparison th {
+  font-weight: 600;
+}
+
+.complexity-comparison thead {
+  color: #c2c8d7;
+  background: var(--color-surface-raised);
+  font-size: 13px;
+}
+
+.complexity-comparison thead th:first-child {
+  width: 29%;
+}
+
+.complexity-comparison tbody tr {
+  border-top: 1px solid var(--color-border);
+}
+
+.complexity-comparison td {
+  color: #c2c8d7;
+  border-left: 1px solid var(--color-border);
+}
+
+.complexity-comparison strong {
+  color: var(--color-text);
+  margin-top: 0;
+}
+
+.complexity-comparison td:last-child strong {
+  color: #83e1cb;
+}
+
+.growth {
+  display: inline-block;
+  margin-top: var(--space-2);
+  border-radius: 5px;
+  font-size: 12px;
+  padding: 3px 8px;
+  color: #d1d8e8;
+  background: #303747;
+}
+
+.growth.lower {
+  color: #88edd4;
+  background: #163c39;
+}
+
+.growth.higher {
+  color: #ffd687;
+  background: #49371e;
+}
+
+.version-label {
+  display: none;
+}
+
+/* History can be narrow even on a desktop. Keep both versions in reading order. */
+@container (max-width: 660px) {
+  .complexity-comparison,
+  .complexity-comparison tbody {
+    display: block;
+  }
+
+  .complexity-comparison thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .complexity-comparison tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .complexity-comparison tbody th {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-1);
+    background: var(--color-surface-raised);
+    padding-block: 10px;
+  }
+
+  .growth {
+    margin: 0;
+  }
+
+  .version-label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+}
+
+@container (max-width: 430px) {
+  .complexity-comparison tbody tr {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .complexity-comparison td {
+    border-left: 0;
+    padding-block: 10px;
+  }
+
+  .complexity-comparison td + td {
+    border-top: 1px solid var(--color-border);
+  }
 }

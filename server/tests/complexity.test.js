@@ -101,3 +101,89 @@ test('missing, malformed or truncated complexity never discards completed findin
     expect(provider.complete).toHaveBeenCalledTimes(1);
   }
 });
+
+const fixed = sourceCode.replaceAll('x', 'sum');
+const suggestedComplexity = {
+  scope: analysis.scope, time: 'O(n)', timeReason: 'Each value is still read once.',
+  space: 'O(1)', spaceReason: 'The renamed accumulator takes constant space.',
+};
+const complete = { ...report, complexity: analysis, improvedCode: fixed, suggestedComplexity };
+const asBlock = code => ['```js', code, '```'].join('\n');
+
+test('uses the same operation for both versions, persists the pair and never requests a second analysis', async () => {
+  const provider = providerFor(complete);
+  const result = await generateReview(input, provider);
+  expect(provider.complete).toHaveBeenCalledTimes(1);
+  expect(provider.complete.mock.calls[0][0]).toContain('Copy the original scope string exactly');
+  expect(result).toMatchObject({ ...complete, score: 100 });
+  const saved = new Review({ ...input, ...result, user: '507f1f77bcf86cd799439011' });
+  await saved.validate();
+  expect(saved.toJSON().suggestedComplexity).toEqual(suggestedComplexity);
+  for (const mode of ['full', 'edits', 'findings', 'lineEdits', 'editsOnly']) {
+    const schema = reviewSchema(mode, true);
+    expect(schema.required.at(-1)).toBe('suggestedComplexity');
+    expect(schema.properties.suggestedComplexity.required).toEqual(Object.keys(suggestedComplexity));
+  }
+});
+
+test('discards ungrounded comparisons but keeps the review, its code and its original analysis', async () => {
+  for (const changes of [
+    { suggestedComplexity: { ...suggestedComplexity, scope: 'An unrelated operation.' } },
+    { suggestedComplexity: { ...suggestedComplexity, time: 'fast', space: 'tiny' } },
+    { suggestedComplexity: null },
+    { improvedCode: sourceCode },
+    { complexity: null },
+  ]) {
+    const provider = providerFor({ ...complete, ...changes });
+    const result = await generateReview(input, provider);
+    expect(result.suggestedComplexity).toBeUndefined();
+    if (!changes.improvedCode) expect(result.improvedCode).toBe(fixed);
+    if (changes.complexity !== null) expect(result.complexity).toEqual(analysis);
+    expect(provider.complete).toHaveBeenCalledTimes(1);
+  }
+});
+
+test('keeps well-explained unknowns without claiming the cost of an unavailable dependency', async () => {
+  const unknown = { ...suggestedComplexity, time: null, timeReason: 'The cost of the dependency is unknown.' };
+  const result = await generateReview(input, providerFor({ ...complete, suggestedComplexity: unknown }));
+  expect(result.suggestedComplexity).toEqual(unknown);
+});
+
+test('only shows the after estimate if every edit applied, including on compact retries', async () => {
+  const large = { ...input, sourceCode: '// filler\n'.repeat(190) + sourceCode };
+  const edits = [{ before: sourceCode, after: fixed }];
+  const reply = { ...report, complexity: analysis, edits, suggestedComplexity };
+  const valid = await generateReview(large, providerFor(reply));
+  expect(valid.suggestedComplexity).toEqual(suggestedComplexity);
+  const retry = await generateReview(large, providerFor('{"summary":', reply));
+  expect(retry.suggestedComplexity).toEqual(suggestedComplexity);
+  const partial = await generateReview(large, providerFor({
+    ...reply, edits: [...edits, { before: 'missing', after: 'unapplied' }],
+  }));
+  expect(partial.skippedEdits).toBe(1);
+  expect(partial.improvedCode).toBe(valid.improvedCode);
+  expect(partial.suggestedComplexity).toBeUndefined();
+});
+
+test('a clipped comparison preserves the complete suggestion and never triggers a second request', async () => {
+  const provider = providerFor(JSON.stringify(complete).slice(0, -9));
+  const result = await generateReview(input, provider);
+  expect(result.improvedCode).toBe(fixed);
+  expect(result.suggestedComplexity).toBeUndefined();
+  expect(provider.complete).toHaveBeenCalledTimes(1);
+});
+
+test('the retry can only supply an estimate for its own code and cannot inherit a rejected estimate', async () => {
+  const issues = [{ type: 'style', severity: 'low', title: 'Naming',
+    explanation: 'The name is unclear.', suggestion: 'Use sum.' }];
+  const unusable = { ...complete, issues, improvedCode: sourceCode };
+  const retryEstimate = { ...suggestedComplexity, timeReason: 'The corrected function still visits each value once.' };
+  for (const suffix of ['', '\n{"suggestedComplexity":{', '\n' + JSON.stringify({ suggestedComplexity: retryEstimate })]) {
+    const provider = providerFor(unusable, asBlock(fixed) + suffix);
+    const result = await generateReview(input, provider);
+    expect(provider.complete).toHaveBeenCalledTimes(2);
+    expect(provider.complete.mock.calls[1][0]).toContain(analysis.scope);
+    expect(result.improvedCode).toBe(fixed);
+    expect(result.suggestedComplexity).toEqual(suffix.endsWith('}') ? retryEstimate : undefined);
+  }
+});

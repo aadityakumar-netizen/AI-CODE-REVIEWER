@@ -104,7 +104,7 @@ test.each([
   const review = await generateReview(scheduler, gemini);
   expect(global.fetch).toHaveBeenCalledTimes(2);
   expect(request(1).contents[0].parts[0].text.endsWith(scheduler.sourceCode)).toBe(true);
-  expect(request(1).generationConfig.responseJsonSchema.required).toEqual(['summary', 'issues', 'strengths', 'complexity', 'edits']);
+  expect(request(1).generationConfig.responseJsonSchema.required).toEqual(['summary', 'issues', 'strengths', 'complexity', 'edits', 'suggestedComplexity']);
   expect(review).toMatchObject({ ...findings, improvedCode: '', reviewMode: 'findings' });
 });
 
@@ -128,4 +128,14 @@ test.each([400, 403, 429])('does not repeat a rejected HTTP %i request', async s
   global.fetch.mockResolvedValue({ ok: false, status, json: async () => ({}) });
   await expect(generateReview(scheduler, gemini)).rejects.toMatchObject({ retryable: false });
   expect(global.fetch).toHaveBeenCalledTimes(1);
+});
+
+test('keeps a complete patch if Gemini runs out of tokens while estimating the updated file', async () => {
+  const edits = [{ before: 'worker_count() { return 0; }', after: 'worker_count() { return 1; }' }];
+  const clipped = JSON.stringify({ ...findings, edits }).slice(0, -1) + ', "suggestedComplexity": {"scope":"One';
+  global.fetch.mockResolvedValueOnce(answer(clipped, 'MAX_TOKENS'));
+  const result = await generateReview(scheduler, gemini);
+  expect(global.fetch).toHaveBeenCalledTimes(1);
+  expect(result.improvedCode).toContain('worker_count() { return 1; }');
+  expect(result.suggestedComplexity).toBeUndefined();
 });

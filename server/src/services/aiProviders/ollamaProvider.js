@@ -1,5 +1,6 @@
 const env = require('../../config/env');
 const ReviewError = require('../reviewError');
+const { hasCompleteSuggestion } = require('../suggestionComparison');
 
 async function complete(prompt, { mode = 'full', timeoutMs = 180000 } = {}) {
   const signal = AbortSignal.timeout(timeoutMs);
@@ -28,7 +29,7 @@ async function complete(prompt, { mode = 'full', timeoutMs = 180000 } = {}) {
     const data = await response.json();
     const result = typeof data.response === 'string' ? data.response.trim() : '';
 
-    if (data.done_reason === 'length' || !result) {
+    if (!result || (data.done_reason === 'length' && !hasCompleteSuggestion(result, mode))) {
       throw new ReviewError('Ollama could not finish the review. Try a smaller section.', 502, true);
     }
 
