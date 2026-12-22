@@ -78,11 +78,11 @@ test('a missing or unowned review, an in-progress request and a saved suggestion
 
 test.each(['unstructured response', '```cpp\nunfinished', '```cpp\n' + saved.sourceCode + '\n```', block + '\n' + block])(
   'rejects unusable replies and releases the request for retry (%#)', async text => {
-    global.fetch.mockResolvedValueOnce(reply(text));
+    global.fetch.mockResolvedValueOnce(reply(text)).mockResolvedValueOnce(reply('{"edits":[]}'));
     const res = await post().expect(422);
     expect(res.body.message).not.toContain(text);
     expect(Review.updateOne.mock.calls[0][1]).toEqual({ $unset: { suggestionStartedAt: 1 } });
-    expect(global.fetch).toHaveBeenCalledTimes(1);
+    expect(global.fetch).toHaveBeenCalledTimes(2);
   }
 );
 
@@ -109,7 +109,7 @@ test('long files request only edits and preserve all other lines', async () => {
   expect(body().generationConfig.responseJsonSchema.required).toEqual(['edits']);
   expect(body().contents[0].parts[0].text.endsWith(sourceCode)).toBe(true);
   for (const raw of ['{"edits":[', '{"edits":[{"before":"existing line","after":"ambiguous"}]}']) {
-    global.fetch.mockResolvedValueOnce(reply(raw));
+    global.fetch.mockResolvedValueOnce(reply(raw)).mockResolvedValueOnce(reply(raw));
     await expect(generateSuggestedCode(review, gemini)).rejects.toMatchObject({ statusCode: 422 });
   }
 });

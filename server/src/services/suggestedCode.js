@@ -1,34 +1,55 @@
 const getAIProvider = require('./aiProviders');
 const { buildSuggestionPrompt } = require('./promptBuilder');
-const { initialReviewMode, applySuggestedEdits } = require('./reviewFormat');
+const { initialReviewMode } = require('./reviewFormat');
+const { applySuggestedEdits, isUsable } = require('./codeEdits');
 const ReviewError = require('./reviewError');
 
-async function generateSuggestedCode(review, provider = getAIProvider()) {
-  const { sourceCode } = review;
-  const reviewMode = initialReviewMode(sourceCode);
-  const mode = reviewMode === 'full' ? 'code' : 'editsOnly';
-  const raw = await provider.complete(buildSuggestionPrompt(review, mode), {
-    mode, timeoutMs: 90000,
-  });
+// A code-only reply has more room than the original issue report plus code.
+// Above this limit avoid repeating the whole file, even on the last attempt.
+function recoveryMode(sourceCode) {
+  return sourceCode.length <= 12000 ? 'code' : 'lineEdits';
+}
 
-  let improvedCode;
+function readCodeBlock(raw) {
+  const block = raw.trim().match(/^```[^\r\n`]*\r?\n([\s\S]*?)\r?\n```$/);
+  return block?.[1];
+}
+
+async function requestSuggestion(review, provider, mode, timeoutMs) {
+  const { sourceCode, language } = review;
+  const raw = await provider.complete(buildSuggestionPrompt(review, mode), { mode, timeoutMs });
+  if (typeof raw !== 'string') return null;
   if (mode === 'code') {
-    // A single closed block keeps C++ quotes out of JSON and rejects cut-off replies.
-    const block = raw.trim().match(/^```[^\r\n`]*\r?\n([\s\S]*?)\r?\n```$/);
-    if (block && !/^[ \t]*```/m.test(block[1])) improvedCode = block[1];
-  } else {
-    let edits;
+    const improvedCode = readCodeBlock(raw);
+    return isUsable(improvedCode, sourceCode, language) ? { improvedCode, reviewMode: 'full' } : null;
+  }
+
+  let edits;
+  try {
+    edits = JSON.parse(raw.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, '$1'))?.edits;
+  } catch {
+    return null;
+  }
+  return applySuggestedEdits(sourceCode, edits, language, mode === 'lineEdits');
+}
+
+// The initial review already consumed one request. Only a button click
+// starts with a fresh two-request budget, bounded by the database lease.
+async function generateSuggestedCode(review, provider = getAIProvider(), { afterReview = false } = {}) {
+  const first = initialReviewMode(review.sourceCode) === 'full' ? 'code' : 'editsOnly';
+  const modes = afterReview
+    ? [recoveryMode(review.sourceCode)]
+    : [first, first === 'code' ? 'editsOnly' : recoveryMode(review.sourceCode)];
+
+  for (const [index, mode] of modes.entries()) {
     try {
-      edits = JSON.parse(raw)?.edits;
-    } catch {
-      // Never apply an incomplete set of edits or expose the provider response.
+      const result = await requestSuggestion(review, provider, mode, index === 0 ? 60000 : 45000);
+      if (result) return result;
+    } catch (error) {
+      if (!error.retryable || index === modes.length - 1) throw error;
     }
-    improvedCode = applySuggestedEdits(sourceCode, edits);
   }
-  if (!improvedCode?.trim() || improvedCode.trim() === sourceCode.trim()) {
-    throw new ReviewError('The AI did not return a usable change. Your review is saved. You can try again.', 422);
-  }
-  return { improvedCode, reviewMode };
+  throw new ReviewError('No proposed change passed the checks. Your review is saved. Try reviewing a smaller section.', 422);
 }
 
 module.exports = generateSuggestedCode;

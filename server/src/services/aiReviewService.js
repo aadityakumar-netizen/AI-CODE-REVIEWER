@@ -1,6 +1,8 @@
 const getAIProvider = require('./aiProviders');
 const buildReviewPrompt = require('./promptBuilder');
-const { initialReviewMode, applySuggestedEdits } = require('./reviewFormat');
+const { initialReviewMode } = require('./reviewFormat');
+const { applySuggestedEdits, isUsable } = require('./codeEdits');
+const generateSuggestedCode = require('./suggestedCode');
 const ReviewError = require('./reviewError');
 const extractJson = require('../utils/extractJson');
 const validateAIOutput = require('../utils/validateAIOutput');
@@ -38,7 +40,7 @@ function readFindingsPrefix(raw) {
   return null;
 }
 
-function parseReview(rawResponse, sourceCode, mode) {
+function parseReview(rawResponse, sourceCode, language, mode) {
   let output;
   try {
     output = extractJson(rawResponse);
@@ -82,11 +84,12 @@ function parseReview(rawResponse, sourceCode, mode) {
     throw new ReviewError('The AI returned invalid findings. Please retry.', 502, true);
   }
 
-  if (mode === 'edits') {
-    review.improvedCode = applySuggestedEdits(sourceCode, output.edits);
-  } else if (mode === 'full') {
-    review.improvedCode = typeof output.improvedCode === 'string' && output.improvedCode.trim()
-      ? output.improvedCode : buildImprovedCode({ sourceCode, issues });
+  if (mode === 'full') {
+    const code = output.improvedCode || buildImprovedCode({ sourceCode, issues });
+    if (isUsable(code, sourceCode, language)) review.improvedCode = code;
+  } else {
+    const edits = applySuggestedEdits(sourceCode, output.edits, language);
+    if (edits) Object.assign(review, edits);
   }
   return review;
 }
@@ -95,16 +98,30 @@ async function generateReview({ language, sourceCode }, provider = getAIProvider
   async function requestReview(mode, timeoutMs) {
     const prompt = buildReviewPrompt({ language, sourceCode, mode });
     const raw = await provider.complete(prompt, { mode, timeoutMs });
-    return parseReview(raw, sourceCode, mode);
+    return parseReview(raw, sourceCode, language, mode);
   }
 
+  let review;
   try {
-    return await requestReview(initialReviewMode(sourceCode), 90000);
+    review = await requestReview(initialReviewMode(sourceCode), 90000);
   } catch (error) {
     if (!error.retryable) throw error;
-    // Retry once with a smaller response, never with a truncated input.
+    // Request a compact report with one targeted fix. This is already
+    // the second call, so don't start another generation afterwards.
     return requestReview('findings', 60000);
   }
+  if (!review.improvedCode && review.issues.length) {
+    try {
+      const suggestion = await generateSuggestedCode(
+        { language, sourceCode, issues: review.issues }, provider, { afterReview: true }
+      );
+      Object.assign(review, suggestion);
+    } catch (error) {
+      // Keep the validated report if the optional code request fails.
+      if (!(error instanceof ReviewError)) throw error;
+    }
+  }
+  return review;
 }
 
 module.exports = { generateReview };
