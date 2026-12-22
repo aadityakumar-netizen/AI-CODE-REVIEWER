@@ -39,6 +39,17 @@ const issueSchema = new mongoose.Schema(
   }
 );
 
+// Optional so opening or updating a review saved before this field existed
+// does not create an empty analysis.
+const complexitySchema = new mongoose.Schema({
+  scope: String,
+  time: String,
+  timeReason: String,
+  space: String,
+  spaceReason: String,
+  optimization: String,
+}, { _id: false });
+
 const reviewSchema = new mongoose.Schema(
   {
     user: {
@@ -114,6 +125,8 @@ const reviewSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+
+    complexity: complexitySchema,
 
     issues: {
       type: [issueSchema],

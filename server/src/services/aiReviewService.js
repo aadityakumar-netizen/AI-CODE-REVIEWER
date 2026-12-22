@@ -6,6 +6,7 @@ const generateSuggestedCode = require('./suggestedCode');
 const ReviewError = require('./reviewError');
 const extractJson = require('../utils/extractJson');
 const validateAIOutput = require('../utils/validateAIOutput');
+const normalizeComplexity = require('../utils/normalizeComplexity');
 const buildImprovedCode = require('../utils/buildImprovedCode');
 const {
   calculateScoreBreakdown,
@@ -24,18 +25,20 @@ function buildFallbackSummary(issues) {
   return `${issues.length} issue${issues.length === 1 ? '' : 's'} identified; the most serious finding is ${highestSeverity}-severity.`;
 }
 
-// Quoting C++ inside JSON can break the final code field. Only recover
-// complete findings when the prefix parses as a standalone object.
+// Optional fields can be cut off or contain unescaped source text. Keep
+// complete findings, including complexity when only the code field broke.
 function readFindingsPrefix(raw) {
   if (typeof raw !== 'string') return null;
-  const end = raw.search(/,\s*"(?:improvedCode|edits)"\s*:/);
-  if (end < 0) return null;
-  try {
-    const result = JSON.parse(raw.slice(0, end) + '}');
-    if (typeof result.summary === 'string' && result.summary.trim() &&
-        Array.isArray(result.issues) && Array.isArray(result.strengths)) return result;
-  } catch {
-    // An incomplete issue must never be counted as a completed review.
+  for (const field of [/,\s*"(?:improvedCode|edits)"\s*:/, /,\s*"complexity"\s*:/]) {
+    const end = raw.search(field);
+    if (end < 0) continue;
+    try {
+      const result = JSON.parse(raw.slice(0, end) + '}');
+      if (typeof result.summary === 'string' && result.summary.trim() &&
+          Array.isArray(result.issues) && Array.isArray(result.strengths)) return result;
+    } catch {
+      // Never count an incomplete issue as a completed review.
+    }
   }
   return null;
 }
@@ -70,6 +73,7 @@ function parseReview(rawResponse, sourceCode, language, mode) {
     summary: typeof output.summary === 'string' && output.summary.trim()
       ? output.summary : buildFallbackSummary(issues),
     issues,
+    complexity: normalizeComplexity(output.complexity),
     strengths: Array.isArray(output.strengths)
       ? output.strengths.filter(value => typeof value === 'string') : [],
     improvedCode: '',

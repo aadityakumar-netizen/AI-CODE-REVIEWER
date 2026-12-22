@@ -58,7 +58,11 @@ ${mode === 'full' ? fullRewriteRules : compactRules(mode)}
 
 Performance rules:
 - Report expensive operations only when they are actually present and meaningful.
-- Explain complexity accurately and avoid unsupported complexity claims.
+- Estimate worst-case time and peak auxiliary space of the ORIGINAL code, even when there are no issues. Do not analyze the proposed fix in these fields.
+- Scope the analysis to one call of the main operation. For independent functions, pick a significant operation and name it. Define every input-size variable and any assumptions in scope.
+- Use plain Big O notation such as O(1), O(n log n), O(V + E) or O(n^2). Account for hidden costs of library calls, loop bounds and recursion. Count temporary storage and the call stack, excluding input and returned output.
+- If a bound depends on unknown calls, data, services or termination, use null for that bound and explain why. Never invent a cost or treat an unknown operation as constant.
+- Give one concrete optimization with its time/space trade-off if justified. Use null when no improvement is supported. Keep each explanation to one short sentence.
 
 Issue rules:
 - Use type: bug, security, performance, or style.
@@ -86,7 +90,15 @@ Required structure:
       "suggestion": "specific improvement"
     }
   ],
-  "strengths": ["specific genuine strength"]${codeField}
+  "strengths": ["specific genuine strength"],
+  "complexity": {
+    "scope": "operation, input sizes and assumptions",
+    "time": "Big O expression or null",
+    "timeReason": "dominant work or why time is unknown",
+    "space": "Big O expression or null",
+    "spaceReason": "peak extra storage or why space is unknown",
+    "optimization": "specific improvement and trade-off or null"
+  }${codeField}
 }
 
 CODE TO REVIEW:

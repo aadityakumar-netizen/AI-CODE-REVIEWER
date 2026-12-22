@@ -20,11 +20,22 @@ const issue = record({
   suggestion: text,
 });
 
+const nullableText = { type: ['string', 'null'] };
+const complexity = record({
+  scope: text,
+  time: nullableText,
+  timeReason: text,
+  space: nullableText,
+  spaceReason: text,
+  optimization: nullableText,
+});
+
 function reviewSchema(mode) {
   const fields = {
     summary: text,
     issues: { type: 'array', items: issue },
     strengths: { type: 'array', items: text },
+    complexity,
   };
   if (mode === 'full') fields.improvedCode = text;
   if (mode === 'lineEdits') {

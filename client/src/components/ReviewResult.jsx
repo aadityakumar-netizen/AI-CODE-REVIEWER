@@ -3,6 +3,7 @@ import { generateSuggestedCode } from '../services/reviewService';
 import { hasIssueLine } from '../utils/issueLines';
 import CodeEditor from './CodeEditor';
 import CodeComparison from './CodeComparison';
+import ComplexityAnalysis from './ComplexityAnalysis';
 import './ReviewResult.css';
 
 const SEVERITY_CLASS = {
@@ -254,6 +255,8 @@ function ReviewResult({ review, onJump }) {
 
       {/* Summary */}
       <div className="result-summary"><div><span>AI Summary</span><p>{review.summary}</p></div><div className="issue-count">{review.issues?.length || 0}<small>issues</small></div></div>
+
+      <ComplexityAnalysis review={review} />
 
       {/* Issues */}
       {review.issues?.length > 0 && (
