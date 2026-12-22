@@ -1,5 +1,7 @@
 import React from 'react';
 import { generateSuggestedCode } from '../services/reviewService';
+import { hasIssueLine } from '../utils/issueLines';
+import CodeEditor from './CodeEditor';
 import CodeComparison from './CodeComparison';
 import './ReviewResult.css';
 
@@ -126,7 +128,70 @@ function SuggestedCode({ review }) {
   );
 }
 
-function ReviewResult({ review }) {
+function ReviewIssues({ review, onJump }) {
+  // History has no draft editor. Mount a read-only copy only when requested.
+  const [savedTarget, setSavedTarget] = React.useState(null);
+  const show = onJump ?? setSavedTarget;
+  const lineCount = review.sourceCode?.split(/\r\n?|\n/).length ?? 0;
+
+  function jump(issue, card) {
+    show({
+      issue,
+      back() {
+        show(null);
+        requestAnimationFrame(() => {
+          card.focus({ preventScroll: true });
+          card.scrollIntoView({ block: 'center' });
+        });
+      },
+    });
+  }
+
+  return (
+    <div className="issues">
+      <h2>Issues</h2>
+      {savedTarget && (
+        <CodeEditor
+          value={review.sourceCode}
+          language={review.language}
+          readOnly
+          issues={review.issues}
+          issueTarget={savedTarget}
+        />
+      )}
+      {review.issues.map((issue, i) => {
+        const linked = hasIssueLine(issue.line, lineCount);
+        const Card = linked ? 'button' : 'div';
+        return (
+          <Card
+            key={i}
+            className={`issue ${SEVERITY_CLASS[issue.severity] || ''}`}
+            type={linked ? 'button' : undefined}
+            onClick={linked ? event => jump(issue, event.currentTarget) : undefined}
+          >
+            <span className="issue-header">
+              <span className="issue-severity">{issue.severity}</span>
+              <span className="issue-type">{issue.type}</span>
+              {linked && (
+                <span className="issue-line">
+                  Go to line {issue.line}
+                  <svg viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M3 13 13 3M4 3h9v9" />
+                  </svg>
+                </span>
+              )}
+            </span>
+            <span className="issue-title">{issue.title}</span>
+            <span className="issue-explanation">{issue.explanation}</span>
+            <span className="issue-suggestion">{issue.suggestion}</span>
+          </Card>
+        );
+      })}
+    </div>
+  );
+}
+
+function ReviewResult({ review, onJump }) {
   return (
     <div className="review-result">
 
@@ -192,46 +257,7 @@ function ReviewResult({ review }) {
 
       {/* Issues */}
       {review.issues?.length > 0 && (
-        <div className="issues">
-          <h2>Issues</h2>
-
-          {review.issues.map((issue, i) => (
-            <div
-              key={i}
-              className={`issue ${
-                SEVERITY_CLASS[issue.severity] || ''
-              }`}
-            >
-              <div className="issue-header">
-                <span className="issue-severity">
-                  {issue.severity}
-                </span>
-
-                <span className="issue-type">
-                  {issue.type}
-                </span>
-
-                {issue.line != null && (
-                  <span className="issue-line">
-                    line {issue.line}
-                  </span>
-                )}
-              </div>
-
-              <p className="issue-title">
-                {issue.title}
-              </p>
-
-              <p className="issue-explanation">
-                {issue.explanation}
-              </p>
-
-              <p className="issue-suggestion">
-                {issue.suggestion}
-              </p>
-            </div>
-          ))}
-        </div>
+        <ReviewIssues key={`issues-${review._id}`} review={review} onJump={onJump} />
       )}
 
       {/* Strengths */}

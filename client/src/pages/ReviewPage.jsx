@@ -17,6 +17,7 @@ function ReviewPage() {
   const [status, setStatus] = useState('idle'); // idle | loading | error
   const [error, setError] = useState('');
   const [review, setReview] = useState(null);
+  const [issueTarget, setIssueTarget] = useState(null);
   const [confirmed, setConfirmed] = useState(false);
 
   const suggestion = confirmed ? null : suggestLanguage(sourceCode, language);
@@ -26,6 +27,7 @@ function ReviewPage() {
     setLanguage(nextLanguage);
     setSourceCode(nextCode);
     setConfirmed(false);
+    setIssueTarget(null);
     setReview(null);
     setStatus('idle');
   }
@@ -86,6 +88,8 @@ function ReviewPage() {
           onChange={code => updateDraft(language, code)}
           readOnly={status === 'loading'}
           warning={Boolean(suggestion)}
+          issues={review?.issues}
+          issueTarget={issueTarget}
         />
 
         {suggestion && (
@@ -130,7 +134,7 @@ function ReviewPage() {
       )}
 
       {/* Review result */}
-      {review && <ReviewResult review={review} />}
+      {review && <ReviewResult review={review} onJump={setIssueTarget} />}
     </div>
   );
 }
