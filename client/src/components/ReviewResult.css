@@ -306,3 +306,37 @@
     font-size: 16px;
   }
 }.result-summary{display:flex;justify-content:space-between;gap:20px;padding:18px;background:var(--color-surface-raised);border:1px solid var(--color-border);border-radius:10px;margin:20px 0}.result-summary span{font-size:12px;font-weight:800;text-transform:uppercase;color:var(--color-accent);letter-spacing:.08em}.result-summary p{margin:5px 0 0}.issue-count{min-width:58px;text-align:center;font-size:25px;font-weight:800;color:var(--color-accent)}.issue-count small{display:block;font-size:10px;color:var(--color-text-muted);font-weight:600}.improved-heading{display:flex;justify-content:space-between;align-items:center}.improved-heading button{background:transparent;color:var(--color-accent);border:1px solid var(--color-border);border-radius:6px;padding:7px 10px;cursor:pointer}.improved-heading button:hover{border-color:var(--color-accent)}
+
+.improved-heading {
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-3);
+}
+
+.improved-heading h2 {
+  margin: 0;
+}
+
+.suggestion-request {
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.suggestion-note,
+.suggestion-error {
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 0 0 var(--space-3);
+}
+
+.suggestion-error {
+  margin: var(--space-3) 0 0;
+  color: #ff9b9b;
+}
+
+.suggestion-request .review-button {
+  max-width: 100%;
+  padding-inline: var(--space-3);
+}

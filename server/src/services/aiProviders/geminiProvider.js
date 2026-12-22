@@ -10,9 +10,9 @@ async function complete(prompt, { mode = 'full', timeoutMs = 90000 } = {}) {
   const generationConfig = {
     temperature: 0,
     maxOutputTokens: 8000,
-    responseMimeType: 'application/json',
-    responseJsonSchema: reviewSchema(mode),
+    responseMimeType: mode === 'code' ? 'text/plain' : 'application/json',
   };
+  if (mode !== 'code') generationConfig.responseJsonSchema = reviewSchema(mode);
   if (model.startsWith('gemini-2.5-')) {
     generationConfig.thinkingConfig = { thinkingBudget: mode === 'findings' ? 1024 : 2048 };
   }

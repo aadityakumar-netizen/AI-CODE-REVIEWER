@@ -6,6 +6,7 @@ const { reviewCreationLimiter } = require('../middleware/rateLimiters');
 
 const {
   createReview,
+  suggestCode,
   getReviews,
   getReviewById,
   deleteReview,
@@ -24,6 +25,8 @@ router.post(
 );
 
 router.get('/', getReviews);
+
+router.post('/:id/suggested-code', reviewCreationLimiter, suggestCode);
 
 router.get('/:id', getReviewById);
 

@@ -27,8 +27,9 @@ function reviewSchema(mode) {
     strengths: { type: 'array', items: text },
   };
   if (mode === 'full') fields.improvedCode = text;
-  if (mode === 'edits') {
+  if (mode === 'edits' || mode === 'editsOnly') {
     fields.edits = { type: 'array', items: record({ before: text, after: text }) };
+    if (mode === 'editsOnly') return record({ edits: fields.edits });
   }
   return record(fields);
 }
