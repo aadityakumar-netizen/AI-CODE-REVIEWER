@@ -204,3 +204,74 @@
     padding: 8px 6px;
   }
 }
+
+/* These decorations belong to the reviewed source, never the comparison. */
+.code-host .mark-critical { --mark: #ff7c8d; }
+.code-host .mark-high { --mark: #ffac63; }
+.code-host .mark-medium { --mark: #f2c94c; }
+.code-host .mark-low { --mark: #71b9ff; }
+
+.code-host .review-line {
+  background: color-mix(in srgb, var(--mark) 12%, transparent);
+}
+
+.code-host .review-line.mark-active {
+  background: color-mix(in srgb, var(--mark) 23%, transparent);
+  box-shadow: inset 0 1px color-mix(in srgb, var(--mark) 60%, transparent),
+              inset 0 -1px color-mix(in srgb, var(--mark) 60%, transparent);
+}
+
+.code-host .review-gutter {
+  border-left: 3px solid var(--mark);
+  margin-left: 3px;
+}
+
+.code-host .monaco-editor .line-numbers.review-number {
+  font-weight: 700;
+  color: var(--mark);
+}
+
+.issue-context {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px var(--space-3);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface-raised);
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.issue-context > div {
+  flex: 1 1 230px;
+  min-width: 0;
+}
+
+.issue-context span {
+  display: block;
+  color: var(--color-accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.issue-context p {
+  margin: 2px 0 0;
+  color: #c2c8d7;
+}
+
+.issue-context button {
+  border: 1px solid #495064;
+  border-radius: var(--radius-sm);
+  padding: 6px 10px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: 500 13px/20px var(--font-sans);
+  cursor: pointer;
+}
+
+.issue-context button:hover {
+  border-color: var(--color-accent);
+}
