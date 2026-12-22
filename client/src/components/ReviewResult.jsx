@@ -1,5 +1,6 @@
 import React from 'react';
 import { generateSuggestedCode } from '../services/reviewService';
+import CodeComparison from './CodeComparison';
 import './ReviewResult.css';
 
 const SEVERITY_CLASS = {
@@ -83,7 +84,14 @@ function SuggestedCode({ review }) {
     <section className="improved-code" aria-label="Suggested code">
       <div className="improved-heading">
         <h2>Suggested improved code</h2>
-        {hasCode && !unchanged && <button type="button" onClick={copyCode}>{copyStatus}</button>}
+        {hasCode && !unchanged && (
+          <div className="improved-actions">
+            {review.sourceCode && review.sourceCode !== improvedCode && (
+              <CodeComparison review={review} improvedCode={improvedCode} copyCode={copyCode} copyStatus={copyStatus} />
+            )}
+            <button type="button" onClick={copyCode}>{copyStatus}</button>
+          </div>
+        )}
       </div>
       {unchanged ? (
         <p className="suggestion-note">The review found no issues requiring a code change.</p>

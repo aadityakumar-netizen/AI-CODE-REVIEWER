@@ -1,0 +1,221 @@
+.improved-actions,
+.compare-trigger,
+.comparison-header,
+.comparison-toolbar,
+.comparison-modes,
+.comparison-navigation,
+.comparison-labels,
+.comparison-labels > span {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.improved-actions {
+  flex-wrap: wrap;
+}
+
+.improved-actions > button {
+  font: 500 13px/18px var(--font-sans);
+}
+
+.improved-actions > .compare-trigger {
+  color: var(--color-text);
+  background: var(--color-surface-raised);
+}
+
+.compare-trigger svg,
+.comparison-header svg,
+.comparison-navigation svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.compare-trigger svg {
+  color: var(--color-accent);
+}
+
+body:has(.code-comparison[open]) {
+  overflow: hidden;
+}
+
+.code-comparison {
+  padding: 0;
+  width: min(95vw, 1480px);
+  height: 88dvh;
+  max-width: 100%;
+  max-height: 100%;
+  border: 1px solid #393e50;
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  overflow: hidden;
+  box-shadow: 0 20px 72px #0008;
+}
+
+.code-comparison[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.code-comparison::backdrop {
+  background: rgb(7 9 15 / 78%);
+}
+
+.comparison-header,
+.comparison-toolbar {
+  padding: 10px var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.comparison-header {
+  background: var(--color-surface-raised);
+}
+
+.comparison-header h2 {
+  font-size: 17px;
+  margin: 0;
+}
+
+.comparison-header span {
+  color: #afb7cc;
+  font: 12px var(--font-mono);
+  margin-left: var(--space-1);
+}
+
+.comparison-header button,
+.comparison-toolbar button {
+  background: transparent;
+  color: var(--color-text);
+  font: 500 13px/18px var(--font-sans);
+  padding: 6px;
+  border: 1px solid #393e50;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.comparison-header button:first-of-type {
+  margin-left: auto;
+  padding-inline: 12px;
+  color: var(--color-accent);
+  white-space: nowrap;
+}
+
+.comparison-header button:enabled:hover,
+.comparison-toolbar button:enabled:hover {
+  border-color: var(--color-accent);
+}
+
+.comparison-modes {
+  padding: 3px;
+  gap: 2px;
+  background: var(--color-bg);
+  border-radius: 6px;
+}
+
+.comparison-modes button {
+  border-color: transparent;
+  padding: 4px 10px;
+  color: #bbc2d2;
+}
+
+.comparison-modes button[aria-pressed="true"] {
+  background: #303648;
+  color: #fff;
+}
+
+.comparison-count {
+  margin-left: auto;
+  margin-right: 6px;
+  font: 13px var(--font-sans);
+  color: #c1c7d6;
+}
+
+.comparison-navigation button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.comparison-labels {
+  background: var(--color-surface-raised);
+  border-bottom: 1px solid var(--color-border);
+  font-size: 13px;
+  font-weight: 600;
+  gap: 0;
+}
+
+.comparison-labels > span {
+  padding: 8px var(--space-3);
+}
+
+.comparison-labels.split > span {
+  width: 50%;
+}
+
+.comparison-labels.split > span + span {
+  border-left: 1px solid #393e50;
+}
+
+.comparison-labels strong {
+  padding: 2px 6px;
+  border-radius: 4px;
+  font: 600 12px/16px var(--font-mono);
+}
+
+.comparison-labels .removed {
+  background: #f4697b20;
+  color: #ffacb4;
+}
+
+.comparison-labels .added {
+  background: #35c78820;
+  color: #80edbd;
+}
+
+.comparison-editor {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.comparison-fallback {
+  overflow: auto;
+  padding: 0 var(--space-3);
+}
+
+@media (max-width: 760px) {
+  .code-comparison {
+    height: 100dvh;
+    width: 100vw;
+    border: none;
+    border-radius: 0;
+  }
+
+  .comparison-header span {
+    display: none;
+  }
+
+  .comparison-header,
+  .comparison-toolbar,
+  .comparison-labels > span {
+    padding: var(--space-2) 10px;
+  }
+
+  .comparison-header h2 {
+    font-size: 14px;
+  }
+
+  .comparison-count {
+    margin: 0 auto 0 0;
+  }
+
+  .comparison-labels {
+    justify-content: space-between;
+  }
+}
