@@ -1,5 +1,6 @@
 const { generateReview } = require('../src/services/aiReviewService');
-const { applySuggestedEdits, initialReviewMode } = require('../src/services/reviewFormat');
+const { initialReviewMode } = require('../src/services/reviewFormat');
+const { applySuggestedEdits } = require('../src/services/codeEdits');
 const gemini = require('../src/services/aiProviders/geminiProvider');
 const env = require('../src/config/env');
 
@@ -67,20 +68,29 @@ test('submits all 2,002 lines once and reconstructs the suggested file without d
     .replace('worker_count() { return 0;', 'worker_count() { return 1;'));
 });
 
-test('an ambiguous, overlapping or unmatched replacement never produces a partial rewrite', () => {
+test('unmatched or ambiguous edits cannot discard a valid independent change', () => {
   const first = { before: 'abc', after: 'XYZ' };
-  for (const before of ['absent', 'bcd', ' ', 'foo']) {
-    expect(applySuggestedEdits('abcd foo foo', [first, { before, after: 'test' }])).toBe('');
+  for (const before of ['absent', ' ', 'foo', 'x'.repeat(2401)]) {
+    expect(applySuggestedEdits('abcd foo foo', [first, { before, after: 'test' }])).toEqual({
+      improvedCode: 'XYZd foo foo', reviewMode: 'edits', skippedEdits: 1,
+    });
   }
-  expect(applySuggestedEdits('abcd', [{ before: 'a', after: '$&' }])).toBe('$&bcd');
+  expect(applySuggestedEdits('abcd', [{ before: 'a', after: '$&' }]).improvedCode).toBe('$&bcd');
 });
 
-test('a malformed final code string preserves already complete findings without spending another request', async () => {
+test('overlapping changes are both skipped without touching unrelated edits', () => {
+  const overlap = [{ before: 'abc', after: 'A' }, { before: 'bcd', after: 'B' }];
+  expect(applySuggestedEdits('abcd', overlap)).toBeNull();
+  expect(applySuggestedEdits('abcd xyz', [...overlap, { before: 'xyz', after: 'C' }]))
+    .toMatchObject({ improvedCode: 'abcd C', skippedEdits: 2 });
+});
+
+test('malformed code preserves complete findings even when the second request fails', async () => {
   const broken = JSON.stringify(findings).slice(0, -1) + ', "edits": [{"before":"std::cout << "start"';
-  global.fetch.mockResolvedValueOnce(answer(broken));
+  global.fetch.mockResolvedValueOnce(answer(broken)).mockResolvedValueOnce(answer({ edits: [] }));
   const result = await generateReview(scheduler, gemini);
   expect(result).toMatchObject({ ...findings, reviewMode: 'findings', improvedCode: '' });
-  expect(global.fetch).toHaveBeenCalledTimes(1);
+  expect(global.fetch).toHaveBeenCalledTimes(2);
 });
 
 test.each([
@@ -94,7 +104,7 @@ test.each([
   const review = await generateReview(scheduler, gemini);
   expect(global.fetch).toHaveBeenCalledTimes(2);
   expect(request(1).contents[0].parts[0].text.endsWith(scheduler.sourceCode)).toBe(true);
-  expect(request(1).generationConfig.responseJsonSchema.required).toEqual(['summary', 'issues', 'strengths']);
+  expect(request(1).generationConfig.responseJsonSchema.required).toEqual(['summary', 'issues', 'strengths', 'edits']);
   expect(review).toMatchObject({ ...findings, improvedCode: '', reviewMode: 'findings' });
 });
 

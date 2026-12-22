@@ -50,8 +50,9 @@ function SuggestedCode({ review }) {
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState('');
   const [copyStatus, setCopyStatus] = React.useState('Copy code');
-  const { improvedCode, reviewMode } = suggestion || review;
+  const { improvedCode, reviewMode, skippedEdits } = suggestion || review;
   const hasCode = Boolean(improvedCode?.trim());
+  const unchanged = !review.issues?.length && improvedCode === review.sourceCode;
 
   async function generate() {
     if (loading || hasCode) return;
@@ -82,23 +83,30 @@ function SuggestedCode({ review }) {
     <section className="improved-code" aria-label="Suggested code">
       <div className="improved-heading">
         <h2>Suggested improved code</h2>
-        {hasCode && <button type="button" onClick={copyCode}>{copyStatus}</button>}
+        {hasCode && !unchanged && <button type="button" onClick={copyCode}>{copyStatus}</button>}
       </div>
-      {hasCode ? (
+      {unchanged ? (
+        <p className="suggestion-note">The review found no issues requiring a code change.</p>
+      ) : hasCode ? (
         <>
-          {reviewMode === 'edits' && (
-            <p className="suggestion-note">This copy includes targeted edits. Check the remaining findings before using it.</p>
-          )}
+          <p className="suggestion-note">
+            {skippedEdits > 0 ? (
+              <strong>Partial suggestion. Skipped {skippedEdits} {skippedEdits === 1 ? 'edit' : 'edits'} that could not be applied reliably. </strong>
+            ) : reviewMode === 'edits' ? 'This copy includes targeted edits. ' : ''}
+            Review the changes and run your tests before using this code.
+          </p>
           {suggestion && <p className="suggestion-note" role="status">Saved to this review in History.</p>}
           <pre><code>{improvedCode}</code></pre>
         </>
       ) : (
         <div className="suggestion-request">
           <p className="suggestion-note">
-            {reviewMode === 'edits'
+            {!review.issues?.length
+              ? 'The review found no issues requiring a change.'
+              : reviewMode === 'edits'
               ? 'The suggested edits could not be applied to your file.'
               : 'This review was saved without a code suggestion.'}
-            {' '}Generate a suggestion from the original code and findings using one AI request.
+            {' '}Generation uses one AI request and can retry once if needed.
           </p>
           <button type="button" className="review-button" disabled={loading} onClick={generate}>
             {loading ? 'Generating code…' : 'Generate Suggested Code'}

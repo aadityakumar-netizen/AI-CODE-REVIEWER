@@ -128,6 +128,7 @@ const reviewSchema = new mongoose.Schema(
     improvedCode: {
       type: String,
     },
+    skippedEdits: { type: Number, min: 0 },
 
     // A short lease prevents duplicate AI requests across server instances.
     suggestionStartedAt: { type: Date, select: false },

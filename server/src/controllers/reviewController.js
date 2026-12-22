@@ -32,6 +32,7 @@ async function createReview(req, res, next) {
       issues: aiOutput.issues || [],
       strengths: aiOutput.strengths || [],
       improvedCode: aiOutput.improvedCode || '',
+      skippedEdits: aiOutput.skippedEdits,
     });
 
     res.status(201).json({
@@ -64,7 +65,7 @@ async function suggestCode(req, res, next) {
     }, { $set: { suggestionStartedAt: started } }, { timestamps: false });
 
     if (!review) {
-      const existing = await Review.findOne(owner, 'improvedCode reviewMode');
+      const existing = await Review.findOne(owner, 'improvedCode reviewMode skippedEdits');
       if (!existing) return res.status(404).json({ success: false, message: 'Review not found.' });
       if (existing.improvedCode?.trim()) {
         return res.json({ success: true, data: existing });
