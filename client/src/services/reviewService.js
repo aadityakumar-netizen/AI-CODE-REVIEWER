@@ -20,3 +20,7 @@ export function deleteReview(id) {
     method: 'DELETE',
   });
 }
+
+export function generateSuggestedCode(id) {
+  return request(`/reviews/${encodeURIComponent(id)}/suggested-code`, { method: 'POST' });
+}

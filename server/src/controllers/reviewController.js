@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const Review = require('../models/Review');
 const { generateReview } = require('../services/aiReviewService');
+const generateSuggestedCode = require('../services/suggestedCode');
 const validateAIOutput = require('../utils/validateAIOutput');
 
 async function createReview(req, res, next) {
@@ -39,6 +40,56 @@ async function createReview(req, res, next) {
     });
   } catch (error) {
     next(error);
+  }
+}
+
+async function suggestCode(req, res, next) {
+  if (!mongoose.isObjectIdOrHexString(req.params.id)) {
+    return res.status(400).json({ success: false, message: 'Invalid review ID.' });
+  }
+  const owner = { _id: req.params.id, user: req.user.id };
+  const started = new Date();
+  const claim = { ...owner, suggestionStartedAt: started };
+  let claimed = false;
+  try {
+    // Claim only missing suggestions. Recover abandoned jobs after the
+    // provider timeout, including when a serverless instance was interrupted.
+    const review = await Review.findOneAndUpdate({
+      ...owner,
+      improvedCode: { $in: [null, /^\s*$/] },
+      $or: [
+        { suggestionStartedAt: null },
+        { suggestionStartedAt: { $lt: new Date(started.getTime() - 120000) } },
+      ],
+    }, { $set: { suggestionStartedAt: started } }, { timestamps: false });
+
+    if (!review) {
+      const existing = await Review.findOne(owner, 'improvedCode reviewMode');
+      if (!existing) return res.status(404).json({ success: false, message: 'Review not found.' });
+      if (existing.improvedCode?.trim()) {
+        return res.json({ success: true, data: existing });
+      }
+      return res.status(409).json({
+        success: false, message: 'Code generation is already in progress. Reopen this review in a moment.',
+      });
+    }
+
+    claimed = true;
+    const suggestion = await generateSuggestedCode(review);
+    const saved = await Review.updateOne(claim, {
+      $set: suggestion, $unset: { suggestionStartedAt: 1 },
+    });
+    if (!saved.matchedCount) {
+      return res.status(409).json({ success: false, message: 'This review is no longer available. Check History.' });
+    }
+    return res.json({ success: true, data: suggestion });
+  } catch (error) {
+    // Release just this request's claim. If the database is offline it expires.
+    if (claimed) {
+      await Review.updateOne(claim, { $unset: { suggestionStartedAt: 1 } }, { timestamps: false })
+        .catch(() => {});
+    }
+    return next(error);
   }
 }
 
@@ -123,6 +174,7 @@ async function deleteReview(req, res, next) {
 
 module.exports = {
   createReview,
+  suggestCode,
   getReviews,
   getReviewById,
   deleteReview,

@@ -13,7 +13,7 @@ async function complete(prompt, { mode = 'full', timeoutMs = 180000 } = {}) {
         model: env.ollamaModel,
         prompt,
         stream: false,
-        format: 'json',
+        format: mode === 'code' ? undefined : 'json',
         options: {
           temperature: 0,
           num_predict: mode === 'findings' ? 1200 : 4096,

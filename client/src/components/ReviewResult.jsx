@@ -1,4 +1,5 @@
 import React from 'react';
+import { generateSuggestedCode } from '../services/reviewService';
 import './ReviewResult.css';
 
 const SEVERITY_CLASS = {
@@ -44,20 +45,72 @@ function getScoreLevel(score) {
   return 'very-poor';
 }
 
-function ReviewResult({ review }) {
-  const [copyStatus, setCopyStatus] = React.useState("Copy code");
+function SuggestedCode({ review }) {
+  const [suggestion, setSuggestion] = React.useState(null);
+  const [loading, setLoading] = React.useState(false);
+  const [error, setError] = React.useState('');
+  const [copyStatus, setCopyStatus] = React.useState('Copy code');
+  const { improvedCode, reviewMode } = suggestion || review;
+  const hasCode = Boolean(improvedCode?.trim());
 
-  const copyCode = async () => {
+  async function generate() {
+    if (loading || hasCode) return;
+    setLoading(true);
+    setError('');
     try {
-      if (!review.improvedCode) return;
-      await navigator.clipboard.writeText(review.improvedCode);
-      setCopyStatus("✓ Copied!");
-      setTimeout(() => setCopyStatus("Copy code"), 2000);
-    } catch {
-      setCopyStatus("Copy failed");
-      setTimeout(() => setCopyStatus("Copy code"), 2000);
+      const { data } = await generateSuggestedCode(review._id);
+      if (!data?.improvedCode?.trim()) throw new Error('No code was returned. Please try again.');
+      setSuggestion(data);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
     }
-  };
+  }
+
+  async function copyCode() {
+    try {
+      await navigator.clipboard.writeText(improvedCode);
+      setCopyStatus('✓ Copied!');
+    } catch {
+      setCopyStatus('Copy failed');
+    }
+    setTimeout(() => setCopyStatus('Copy code'), 2000);
+  }
+
+  return (
+    <section className="improved-code" aria-label="Suggested code">
+      <div className="improved-heading">
+        <h2>Suggested improved code</h2>
+        {hasCode && <button type="button" onClick={copyCode}>{copyStatus}</button>}
+      </div>
+      {hasCode ? (
+        <>
+          {reviewMode === 'edits' && (
+            <p className="suggestion-note">This copy includes targeted edits. Check the remaining findings before using it.</p>
+          )}
+          {suggestion && <p className="suggestion-note" role="status">Saved to this review in History.</p>}
+          <pre><code>{improvedCode}</code></pre>
+        </>
+      ) : (
+        <div className="suggestion-request">
+          <p className="suggestion-note">
+            {reviewMode === 'edits'
+              ? 'The suggested edits could not be applied to your file.'
+              : 'This review was saved without a code suggestion.'}
+            {' '}Generate a suggestion from the original code and findings using one AI request.
+          </p>
+          <button type="button" className="review-button" disabled={loading} onClick={generate}>
+            {loading ? 'Generating code…' : 'Generate Suggested Code'}
+          </button>
+          {error && <p className="suggestion-error" role="alert">{error}</p>}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function ReviewResult({ review }) {
   return (
     <div className="review-result">
 
@@ -178,29 +231,7 @@ function ReviewResult({ review }) {
         </div>
       )}
 
-      {review.reviewMode === 'findings' && (
-        <p className="page-subtitle">
-          This review focuses on the highest-priority findings. No rewritten file was generated.
-        </p>
-      )}
-      {review.reviewMode === 'edits' && (
-        <p className="page-subtitle">
-          {review.improvedCode
-            ? 'The suggested copy includes targeted edits. Check the remaining findings before using it.'
-            : 'No edits could be applied automatically. Your original code is unchanged.'}
-        </p>
-      )}
-
-      {/* Improved Code */}
-      {review.improvedCode && (
-        <div className="improved-code">
-          <div className="improved-heading"><h2>Suggested improved code</h2><button type="button" onClick={copyCode}>{copyStatus}</button></div>
-
-          <pre>
-            <code>{review.improvedCode}</code>
-          </pre>
-        </div>
-      )}
+      <SuggestedCode key={review._id} review={review} />
     </div>
   );
 }
