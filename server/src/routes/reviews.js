@@ -19,8 +19,8 @@ router.use(protect);
 
 router.post(
   '/',
-  reviewCreationLimiter,
   validateReview,
+  reviewCreationLimiter,
   createReview
 );
 
