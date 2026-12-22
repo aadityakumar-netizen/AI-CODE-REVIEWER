@@ -1,12 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { isDuplicatePaste } from '../utils/duplicatePaste';
 import { LANGUAGE_LABELS } from '../utils/languageMismatch';
 import './CodeEditor.css';
-
-function insertText(control, text) {
-  if (!text || !control || control.getRawOptions().readOnly) return;
-  control.focus();
-  control.trigger('keyboard', 'paste', { text });
-}
 
 function CodeEditor({ value, language, onChange, readOnly, warning }) {
   const host = useRef(null);
@@ -18,9 +13,38 @@ function CodeEditor({ value, language, onChange, readOnly, warning }) {
   const [cursor, setCursor] = useState({ lineNumber: 1, column: 1 });
   const [lineCount, setLineCount] = useState(1);
   const [pasteHint, setPasteHint] = useState('');
+  const [duplicateNotice, setDuplicateNotice] = useState(0);
   const pendingPaste = useRef(null);
+  const lastPasteRange = useRef(null);
 
   const notifyChange = useEffectEvent((text) => onChange(text));
+
+  useEffect(() => {
+    if (!duplicateNotice) return;
+    const timer = setTimeout(() => setDuplicateNotice(0), 3500);
+    return () => clearTimeout(timer);
+  }, [duplicateNotice]);
+
+  const insertText = useCallback((text) => {
+    const control = instance.current;
+    if (!text || !control || control.getRawOptions().readOnly) return;
+    pendingPaste.current = null;
+    setPasteHint('');
+    control.focus();
+
+    // Also catch an immediate double paste into a larger draft. Moving the
+    // cursor still lets someone reuse a snippet elsewhere in their code.
+    const last = lastPasteRange.current;
+    const selection = control.getSelection();
+    const repeated = last && selection.isEmpty() &&
+      selection.getPosition().equals(last.getEndPosition()) &&
+      isDuplicatePaste(control.getModel().getValueInRange(last), text);
+    if (repeated || isDuplicatePaste(control.getValue(), text)) {
+      setDuplicateNotice(count => count + 1);
+      return;
+    }
+    control.trigger('keyboard', 'paste', { text });
+  }, []);
 
   // Only an explicit Paste command needs to request clipboard access.
   // A native paste event already contains the text, even if access is denied.
@@ -37,9 +61,12 @@ function CodeEditor({ value, language, onChange, readOnly, warning }) {
     }
     if (pendingPaste.current !== request) return;
     pendingPaste.current = null;
-    if (text) insertText(control, text);
-    else setPasteHint(text === '' ? 'The clipboard has no text.' : 'Automatic paste is blocked.');
-  }, []);
+    if (text) insertText(text);
+    else {
+      setDuplicateNotice(0);
+      setPasteHint(text === '' ? 'The clipboard has no text.' : 'Automatic paste is blocked.');
+    }
+  }, [insertText]);
 
   function handlePaste(event) {
     // Leave Find and Replace inputs and the loading textarea to the browser.
@@ -48,7 +75,14 @@ function CodeEditor({ value, language, onChange, readOnly, warning }) {
     if (!text) return;
     event.preventDefault();
     event.stopPropagation();
-    insertText(instance.current, text);
+    insertText(text);
+  }
+
+  function handlePlainPaste(event) {
+    const text = event.clipboardData?.getData('text/plain');
+    if (readOnly || !isDuplicatePaste(event.currentTarget.value, text)) return;
+    event.preventDefault();
+    setDuplicateNotice(count => count + 1);
   }
 
   function cancelPaste() {
@@ -90,8 +124,11 @@ function CodeEditor({ value, language, onChange, readOnly, warning }) {
     const model = control.getModel();
     setLineCount(model.getLineCount());
     control.onDidChangeCursorPosition(({ position }) => setCursor(position));
+    control.onDidPaste(({ range }) => { lastPasteRange.current = range; });
     control.onDidChangeModelContent(() => {
       pendingPaste.current = null;
+      lastPasteRange.current = null;
+      setDuplicateNotice(0);
       setPasteHint('');
       setLineCount(model.getLineCount());
       notifyChange(model.getValue());
@@ -158,9 +195,12 @@ function CodeEditor({ value, language, onChange, readOnly, warning }) {
           </svg>
           Code
         </span>
+        {monaco && <span className="code-lines">{lineCount} {lineCount === 1 ? 'line' : 'lines'}</span>}
+        <span className="code-paste-notice" role="status" aria-atomic="true">
+          {duplicateNotice > 0 && <span key={duplicateNotice}>Code already pasted.</span>}
+        </span>
         {monaco && (
           <>
-            <span className="code-lines">{lineCount} {lineCount === 1 ? 'line' : 'lines'}</span>
             <span className="code-position">Ln {cursor.lineNumber}, Col {cursor.column}</span>
             <button type="button" onClick={pasteFromClipboard} disabled={readOnly} title="Paste code from clipboard">
               <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -197,7 +237,7 @@ function CodeEditor({ value, language, onChange, readOnly, warning }) {
               aria-label="Paste code here"
               placeholder="Paste code here"
               spellCheck="false"
-              onChange={event => insertText(instance.current, event.target.value)}
+              onChange={event => insertText(event.target.value)}
               onKeyDown={event => { if (event.key === 'Escape') cancelPaste(); }}
             />
           </label>
@@ -213,7 +253,11 @@ function CodeEditor({ value, language, onChange, readOnly, warning }) {
             aria-label="Code"
             aria-describedby={warning ? 'language-warning' : undefined}
             value={value}
-            onChange={event => onChange(event.target.value)}
+            onPaste={handlePlainPaste}
+            onChange={event => {
+              setDuplicateNotice(0);
+              onChange(event.target.value);
+            }}
             readOnly={readOnly}
             placeholder="Paste your code here..."
             spellCheck="false"
