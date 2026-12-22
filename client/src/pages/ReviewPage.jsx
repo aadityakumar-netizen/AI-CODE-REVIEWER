@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useLocation } from 'react-router-dom';
 
 import { createReview } from '../services/reviewService';
-import { LANGUAGE_LABELS, suggestLanguage } from '../utils/languageMismatch';
+import { LANGUAGE_LABELS, reviewInputError } from '../utils/languageMismatch';
 
 import CodeEditor from '../components/CodeEditor';
 import ReviewResult from '../components/ReviewResult';
@@ -18,15 +18,14 @@ function ReviewPage() {
   const [error, setError] = useState('');
   const [review, setReview] = useState(null);
   const [issueTarget, setIssueTarget] = useState(null);
-  const [confirmed, setConfirmed] = useState(false);
-
-  const suggestion = confirmed ? null : suggestLanguage(sourceCode, language);
-  const canReview = sourceCode.trim() && !suggestion && status !== 'loading' && !review;
+  const hasInput = Boolean(sourceCode.trim());
+  const problem = hasInput && reviewInputError(sourceCode, language);
+  const suggestion = problem?.suggestion;
+  const canReview = hasInput && !problem && status !== 'loading' && !review;
 
   function updateDraft(nextLanguage, nextCode) {
     setLanguage(nextLanguage);
     setSourceCode(nextCode);
-    setConfirmed(false);
     setIssueTarget(null);
     setReview(null);
     setStatus('idle');
@@ -87,18 +86,15 @@ function ReviewPage() {
           language={language}
           onChange={code => updateDraft(language, code)}
           readOnly={status === 'loading'}
-          warning={Boolean(suggestion)}
+          warning={Boolean(problem)}
           issues={review?.issues}
           issueTarget={issueTarget}
         />
 
-        {suggestion && (
+        {problem && (
           <div className="language-warning">
-            <span id="language-warning" role="alert">
-              This looks like <strong>{LANGUAGE_LABELS[suggestion]}</strong>, but{' '}
-              <strong>{LANGUAGE_LABELS[language]}</strong> is selected.
-            </span>
-            <div className="language-actions">
+            <span id="language-warning" role="status">{problem.message}</span>
+            {suggestion && (
               <button
                 type="button"
                 className="review-button"
@@ -106,16 +102,14 @@ function ReviewPage() {
               >
                 Switch to {LANGUAGE_LABELS[suggestion]}
               </button>
-              <button type="button" className="keep-language" onClick={() => setConfirmed(true)}>
-                Keep {LANGUAGE_LABELS[language]}
-              </button>
-            </div>
+            )}
           </div>
         )}
 
         <button
           type="submit"
           className={`review-button ${review ? 'reviewed' : ''}`}
+          aria-describedby={problem ? 'language-warning' : undefined}
           disabled={!canReview}
         >
           {status === 'loading'

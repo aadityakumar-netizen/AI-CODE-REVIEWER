@@ -1,6 +1,7 @@
 import React from 'react';
 import { generateSuggestedCode } from '../services/reviewService';
 import { hasIssueLine } from '../utils/issueLines';
+import { reviewInputError } from '../utils/languageMismatch';
 import CodeEditor from './CodeEditor';
 import CodeComparison from './CodeComparison';
 import ComplexityAnalysis from './ComplexityAnalysis';
@@ -55,6 +56,7 @@ function SuggestedCode({ review, suggestion, setSuggestion }) {
   const [copyStatus, setCopyStatus] = React.useState('Copy code');
   const { improvedCode, reviewMode, skippedEdits } = suggestion || review;
   const hasCode = Boolean(improvedCode?.trim());
+  const inputProblem = !hasCode && reviewInputError(review.sourceCode || '', review.language);
   const unchanged = !review.issues?.length && improvedCode === review.sourceCode;
 
   async function generate() {
@@ -115,6 +117,8 @@ function SuggestedCode({ review, suggestion, setSuggestion }) {
           )}
           <pre><code>{improvedCode}</code></pre>
         </>
+      ) : inputProblem ? (
+        <p className="suggestion-note">Cannot generate a suggestion for this saved input. {inputProblem.message}</p>
       ) : (
         <div className="suggestion-request">
           <p className="suggestion-note">

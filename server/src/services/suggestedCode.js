@@ -4,6 +4,7 @@ const { initialReviewMode } = require('./reviewFormat');
 const { applySuggestedEdits, isUsable } = require('./codeEdits');
 const { withComparison, recoverSuggestion } = require('./suggestionComparison');
 const ReviewError = require('./reviewError');
+const { reviewInputError } = require('../../review-input');
 
 // A code-only reply has more room than the original issue report plus code.
 // Above this limit avoid repeating the whole file, even on the last attempt.
@@ -51,6 +52,11 @@ async function requestSuggestion(review, provider, mode, timeoutMs) {
 // The initial review already consumed one request. Only a button click
 // starts with a fresh two-request budget, bounded by the database lease.
 async function generateSuggestedCode(review, provider = getAIProvider(), { afterReview = false } = {}) {
+  // Older entries may predate input validation. Never send prose from History.
+  if (!afterReview) {
+    const problem = reviewInputError(review.sourceCode || '', review.language);
+    if (problem) throw new ReviewError(problem.message, 422);
+  }
   const first = initialReviewMode(review.sourceCode) === 'full' ? 'code' : 'editsOnly';
   const modes = afterReview
     ? [recoveryMode(review.sourceCode)]

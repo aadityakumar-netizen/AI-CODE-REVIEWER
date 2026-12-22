@@ -163,3 +163,11 @@ test('a length limit during optional metadata cannot discard completed fenced co
   expect(await generateSuggestedCode({ ...saved, complexity }, ollama)).toEqual({ improvedCode: code, reviewMode: 'full' });
   expect(global.fetch).toHaveBeenCalledTimes(1);
 });
+
+test('an old plain-text review cannot generate code through History', async () => {
+  Review.findOneAndUpdate.mockResolvedValueOnce({ ...saved, sourceCode: 'give fresh cpp code' });
+  const res = await post().expect(422);
+  expect(res.body.message).toMatch(/No code detected/);
+  expect(global.fetch).not.toHaveBeenCalled();
+  expect(Review.updateOne.mock.calls[0][1]).toEqual({ $unset: { suggestionStartedAt: 1 } });
+});
