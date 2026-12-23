@@ -16,10 +16,11 @@ complexity and improve code quality using Artificial Intelligence.
 ![Gemini](https://img.shields.io/badge/Google_Gemini-4285F4?style=for-the-badge&logo=googlegemini&logoColor=white)
 ![Ollama](https://img.shields.io/badge/Ollama-000000?style=for-the-badge&logo=ollama&logoColor=white)
 ![JWT](https://img.shields.io/badge/JWT-000000?style=for-the-badge&logo=jsonwebtokens&logoColor=white)
+[![CI](https://github.com/aadityakumar-netizen/AI-CODE-REVIEWER/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/aadityakumar-netizen/AI-CODE-REVIEWER/actions/workflows/ci.yml)
 
 [![GitHub](https://img.shields.io/badge/Source_Code-GitHub-181717?style=for-the-badge&logo=github)](https://github.com/aadityakumar-netizen/AI-CODE-REVIEWER)
 
-<!-- Add your live demo link here -->
+<!-- Add the verified frontend deployment URL here when available. -->
 
 </div>
 
@@ -52,7 +53,6 @@ code editing experience.
 - [System Architecture](#system-architecture)
 - [Code Scoring System](#code-scoring-system)
 - [Technology Stack](#technology-stack)
-- [Application Screenshots](#application-screenshots)
 - [Getting Started](#getting-started)
 - [Environment Variables](#environment-variables)
 - [API Reference](#api-reference)
@@ -70,8 +70,8 @@ code editing experience.
 
 ### AI-Powered Code Review
 
-- Automated bug and logical error detection.
-- Security vulnerability identification.
+- AI-assisted identification of potential bugs and logical errors.
+- Identification of potential security issues.
 - Performance optimisation recommendations.
 - Code readability and maintainability analysis.
 - Categorised findings with severity levels.
@@ -137,9 +137,9 @@ code editing experience.
 
 ### Authentication
 
-- Secure user registration and login.
+- User registration and login.
 - JWT-based authentication.
-- Password hashing using bcrypt.
+- Password hashing using bcryptjs (bcrypt algorithm).
 - Protected API routes.
 - User-specific review history.
 
@@ -163,7 +163,7 @@ code editing experience.
 The application features a configurable AI provider architecture
 that supports both cloud-based and local AI inference.
 
-| Provider | Model Configuration | Purpose |
+| Provider | Default Model | Purpose |
 |---|---|---|
 | Google Gemini | Gemini 2.5 Flash | Cloud-based AI code analysis |
 | Ollama | CodeLlama | Local AI inference and development |
@@ -200,7 +200,7 @@ review workflow.
 | Full-Stack Development | MERN architecture |
 | AI Integration | Configurable Gemini and Ollama providers |
 | REST API Design | Express-based API endpoints |
-| Authentication | JWT and bcrypt |
+| Authentication | JWT and bcryptjs |
 | Input Validation | Shared client and server validation rules |
 | Structured AI Output | Parsing and validation of AI responses |
 | Weighted Scoring | Server-side code quality evaluation |
@@ -253,8 +253,10 @@ flowchart TD
 Submitted source code is analysed but never executed by the
 application.
 
-For files exceeding 6,000 characters or 180 lines, the system
-uses targeted edits rather than requesting a complete rewrite.
+For files exceeding 6,000 characters or 180 lines, the initial review
+requests targeted edits instead of a complete rewrite. A fallback
+may request code-only output for submissions up to 12,000 characters,
+or use line-based edits for larger submissions.
 
 ---
 
@@ -273,7 +275,9 @@ five-category scoring model.
 | **Total** | **100%** |
 
 The overall score is calculated on the server using issue
-severity and source-code checks.
+severity and heuristic source-code checks. Given the same findings
+and source code, scoring is deterministic. AI findings may vary,
+so repeated reviews can produce different scores.
 
 The scoring mechanism provides a structured evaluation
 rather than relying entirely on an arbitrary AI-generated
@@ -312,7 +316,7 @@ numerical rating.
 ### Authentication and Security
 
 - JSON Web Tokens (JWT)
-- bcrypt
+- bcryptjs
 - Helmet
 - CORS
 - API rate limiting
@@ -327,18 +331,18 @@ numerical rating.
 - GitHub Actions
 - Git and GitHub
 
-### Deployment
+### Hosting Stack
 
 - Vercel
 - MongoDB Atlas
 
 ---
 
+<!--
 ## Application Screenshots
 
-<!--
-Add your application screenshots inside a docs/screenshots
-directory and uncomment the corresponding image links.
+Add actual application screenshots inside docs/screenshots/
+before uncommenting this section.
 
 ### Code Review Interface
 
@@ -364,8 +368,6 @@ directory and uncomment the corresponding image links.
 
 ![History](docs/screenshots/history.png)
 -->
-
----
 
 ## Getting Started
 
@@ -499,9 +501,9 @@ OLLAMA_MODEL=codellama
 |---|---|---|
 | `PORT` | Backend API port | `5000` |
 | `NODE_ENV` | Application environment | `development` |
-| `CORS_ORIGIN` | Allowed frontend origin | `http://localhost:5173` |
+| `CORS_ORIGIN` | Allowed frontend origin (production) | `http://localhost:5173` |
 | `MONGODB_URI` | MongoDB connection string | Required |
-| `JWT_SECRET` | JWT signing secret | Required |
+| `JWT_SECRET` | Long, random JWT signing secret | Required |
 | `JWT_EXPIRES_IN` | Authentication token lifetime | `7d` |
 | `AI_PROVIDER` | Active AI provider | `ollama` |
 | `GEMINI_API_KEY` | Gemini authentication key | Required for Gemini |
@@ -525,7 +527,9 @@ VITE_API_BASE_URL=http://localhost:5000/api
 | `VITE_API_BASE_URL` | Backend REST API base URL |
 
 Never commit actual API keys, database credentials or
-JWT secrets to version control.
+JWT secrets to version control. The committed `.env.example` files
+contain only sample settings; use private `.env` files locally.
+See [frontend setup](client/README.md) for client-specific details.
 
 ---
 
@@ -566,7 +570,7 @@ Authorization: Bearer <token>
 
 | Method | Endpoint | Description | Auth |
 |---|---|---|---|
-| GET | `/api/health` | API health check | No |
+| GET | `/api/health` | API process health check (not a database readiness check) | No |
 
 ### Example Review Request
 
@@ -592,8 +596,18 @@ estimates and suggested improvements when available.
 | Resource | Limit |
 |---|---|
 | General API requests | 300 per 15 minutes |
-| AI requests | 20 per 15 minutes |
-| Request body | 1 MB |
+| Review creation and suggested-code endpoint requests (shared limit) | 20 per 15 minutes |
+| JSON request body | 1 MiB |
+
+These limits apply to incoming API requests; one review request can
+make more than one model call when a retry or recovery is needed.
+
+### Manual API Testing
+
+Import the [Postman collection](server/postman/AI-Code-Review-System.postman_collection.json),
+set `baseUrl` and local test-account credentials, then register or log in.
+The collection stores the returned bearer token and review ID for later requests.
+Run destructive requests only against a disposable test review.
 
 ---
 
@@ -698,10 +712,10 @@ Security measures implemented in the application include:
 
 Submitted source code is never executed by the application.
 
-When using a cloud AI provider, submitted source code may
-be transmitted to that provider for analysis. Users should
-avoid submitting confidential code, credentials or secrets
-without appropriate authorisation.
+Submitted source code and review results are stored in MongoDB.
+When using Gemini, submitted source code is sent to the cloud AI
+provider for analysis. Avoid submitting confidential code, credentials
+or secrets without appropriate authorisation.
 
 ---
 
@@ -730,8 +744,9 @@ For a conventional Node.js host, use:
 npm start
 ```
 
-For serverless hosting, use the platform-specific
-configuration provided by the project.
+Serverless hosting requires the appropriate entry point and routing
+configuration for that platform; the backend start command above is
+for a conventional Node.js service.
 
 ### Frontend Deployment
 
@@ -765,7 +780,9 @@ backend has access to a running Ollama instance.
 - Complexity estimates should be independently verified.
 - Suggested code should be reviewed and tested before use.
 - GitHub integration currently supports public repositories.
-- GitHub imports are subject to API rate limits.
+- GitHub imports are subject to unauthenticated API rate limits and
+  are limited to the first 12 eligible source files on the default branch
+  (up to 70,000 bytes per file).
 - Large source files may receive targeted edits instead of
   complete code rewrites.
 - AI provider availability, quotas and response times may
