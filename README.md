@@ -1,228 +1,822 @@
 <div align="center">
-AI Code Reviewer
-Write better code. Identify issues. Understand complexity.
-A full-stack AI-powered code review platform that transforms source code into structured, actionable engineering feedback.
-![Node.js](https://img.shields.io/badge/Node.js-22-339933?style=flat-square&logo=node.js&logoColor=white)
-![Express](https://img.shields.io/badge/Express-5-000000?style=flat-square&logo=express&logoColor=white)
-![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)
-![Vite](https://img.shields.io/badge/Vite-8-646CFF?style=flat-square&logo=vite&logoColor=white)
-![MongoDB](https://img.shields.io/badge/MongoDB-Mongoose%209-47A248?style=flat-square&logo=mongodb&logoColor=white)
-![Monaco](https://img.shields.io/badge/Editor-Monaco-007ACC?style=flat-square)
-![Gemini](https://img.shields.io/badge/AI-Gemini-4285F4?style=flat-square&logo=googlegemini&logoColor=white)
-![Ollama](https://img.shields.io/badge/AI-Ollama-000000?style=flat-square)
-Features · Architecture · Getting Started · API Reference
-<!-- Add a verified live demo link here. -->
+
+# AI Code Reviewer
+
+### AI-Powered Code Analysis & Intelligent Code Improvement
+
+An intelligent full-stack code review platform that helps developers
+identify bugs, detect security vulnerabilities, analyse algorithmic
+complexity and improve code quality using Artificial Intelligence.
+
+![Node.js](https://img.shields.io/badge/Node.js-22-339933?style=for-the-badge&logo=node.js&logoColor=white)
+![Express](https://img.shields.io/badge/Express.js-5-000000?style=for-the-badge&logo=express&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)
+![Vite](https://img.shields.io/badge/Vite-8-646CFF?style=for-the-badge&logo=vite&logoColor=white)
+![MongoDB](https://img.shields.io/badge/MongoDB-47A248?style=for-the-badge&logo=mongodb&logoColor=white)
+![Gemini](https://img.shields.io/badge/Google_Gemini-4285F4?style=for-the-badge&logo=googlegemini&logoColor=white)
+![Ollama](https://img.shields.io/badge/Ollama-000000?style=for-the-badge&logo=ollama&logoColor=white)
+![JWT](https://img.shields.io/badge/JWT-000000?style=for-the-badge&logo=jsonwebtokens&logoColor=white)
+
+[![GitHub](https://img.shields.io/badge/Source_Code-GitHub-181717?style=for-the-badge&logo=github)](https://github.com/aadityakumar-netizen/AI-CODE-REVIEWER)
+
+<!-- Add your live demo link here -->
+
 </div>
-Overview
-AI Code Reviewer helps developers identify bugs, security vulnerabilities, performance bottlenecks and maintainability issues before code reaches production. Paste a snippet or import a source file from a public GitHub repository to receive a structured review, a weighted quality score, complexity estimates and suggested improvements.
-Unlike a simple AI chat interface, the application combines AI-generated findings with server-side validation, deterministic scoring logic, authenticated review history and an integrated code editor.
-Screenshots
-<!-- Add actual application screenshots to docs/images/ and uncomment the following lines.
-![Code review workspace](docs/images/review.png)
-![Review results](docs/images/results.png)
-![Analytics dashboard](docs/images/dashboard.png)
-![GitHub repository import](docs/images/github.png)
-Features
-Feature	Description
-Structured AI reviews	Categorised bugs, security, performance and style findings with severity, explanations and fixes.
-Weighted quality scoring	Overall score out of 100 with five category scores.
-Complexity analysis	Estimated time and space complexity for original and suggested code.
-Suggested code	Side-by-side comparison, one-click copy and on-demand generation for missing suggestions, including saved reviews.
-Monaco Editor	Syntax highlighting, issue markers, jump-to-line navigation and word wrapping.
-Input validation	Rejects non-code and unsupported languages, warns about language mismatches and detects duplicate paste attempts.
-Large-code handling	Uses targeted edits rather than full rewrites for larger submissions.
-GitHub integration	Browse up to 12 source files from a public repository and review selected files.
-Review history	Retrieve and delete saved reviews and revisit previous findings.
-Analytics dashboard	Track average scores, best scores and recurring issue categories.
-Flexible AI providers	Supports local Ollama models and Google Gemini.
-Retry handling	Automatically retries once when needed during suggested-code generation.
-Supported languages: JavaScript, TypeScript, Python, Java, C++ and Go.
-Engineering Highlights
-Structured response validation: AI output is parsed and validated before it is used by the application.
-Deterministic scoring: Server-side scoring uses issue severity and source-code checks rather than relying solely on an AI-generated score.
-Scalable review strategy: Submissions exceeding 6,000 characters or 180 lines receive targeted edits instead of a complete rewrite.
-Syntax validation: Suggested JavaScript and TypeScript code is parsed for syntax errors. User-submitted code is never executed.
-Security controls: JWT authentication, bcrypt password hashing, Helmet, CORS and request rate limiting.
-Provider abstraction: Switch between local and hosted AI providers through environment configuration.
-Architecture
+
+---
+
+## Overview
+
+AI Code Reviewer is a full-stack MERN application designed to
+simplify and enhance the software development process through
+AI-powered code analysis.
+
+Developers can paste source code or import files directly from
+public GitHub repositories to receive structured feedback,
+actionable improvements, complexity analysis and a comprehensive
+code quality score.
+
+Unlike a basic AI chatbot, the application combines AI-generated
+findings with server-side validation, weighted scoring,
+authentication, persistent review history and an interactive
+code editing experience.
+
+---
+
+## Table of Contents
+
+- [Key Features](#key-features)
+- [Supported Languages](#supported-languages)
+- [AI Engine](#ai-engine)
+- [Engineering Highlights](#engineering-highlights)
+- [System Architecture](#system-architecture)
+- [Code Scoring System](#code-scoring-system)
+- [Technology Stack](#technology-stack)
+- [Application Screenshots](#application-screenshots)
+- [Getting Started](#getting-started)
+- [Environment Variables](#environment-variables)
+- [API Reference](#api-reference)
+- [Testing and CI/CD](#testing-and-cicd)
+- [Project Structure](#project-structure)
+- [Security](#security)
+- [Deployment](#deployment)
+- [Known Limitations](#known-limitations)
+- [Future Enhancements](#future-enhancements)
+- [Author](#author)
+
+---
+
+## Key Features
+
+### AI-Powered Code Review
+
+- Automated bug and logical error detection.
+- Security vulnerability identification.
+- Performance optimisation recommendations.
+- Code readability and maintainability analysis.
+- Categorised findings with severity levels.
+- Detailed explanations and actionable fixes.
+
+### Intelligent Code Scoring
+
+- Overall code quality score out of 100.
+- Weighted evaluation across five quality categories.
+- Server-side score calculation.
+- Structured breakdown of strengths and weaknesses.
+
+### Complexity Analysis
+
+- Estimated time complexity.
+- Estimated space complexity.
+- Comparison between original and suggested code.
+- Algorithmic optimisation recommendations.
+
+### Suggested Code Generation
+
+- AI-generated improved code.
+- Side-by-side code comparison.
+- One-click code copying.
+- On-demand generation when suggested code is unavailable.
+- Suggested code generation from saved review history.
+- Automatic retry for supported generation failures.
+- Targeted improvements for larger source files.
+
+### Interactive Code Editor
+
+- Monaco Editor integration.
+- Language-specific syntax highlighting.
+- Issue highlighting.
+- Jump-to-line navigation.
+- Word wrapping.
+- Duplicate code paste detection.
+- Improved editor readability.
+
+### Smart Input Validation
+
+- Non-code input detection.
+- Unsupported language rejection.
+- Programming language mismatch detection.
+- Client-side and server-side validation.
+- Handling of larger and more complex source code.
+
+### GitHub Integration
+
+- Import source code from public GitHub repositories.
+- Browse up to 12 source files.
+- Select individual files for AI-powered review.
+- Review repository code without manually copying files.
+
+### Dashboard and Review History
+
+- Persistent code review history.
+- Average and highest review scores.
+- Recurring issue categories.
+- Access previously generated reviews.
+- Generate missing suggested code from saved reviews.
+- Delete unwanted reviews.
+
+### Authentication
+
+- Secure user registration and login.
+- JWT-based authentication.
+- Password hashing using bcrypt.
+- Protected API routes.
+- User-specific review history.
+
+---
+
+## Supported Languages
+
+| Language | Support |
+|---|---|
+| JavaScript | Supported |
+| TypeScript | Supported |
+| Python | Supported |
+| Java | Supported |
+| C++ | Supported |
+| Go | Supported |
+
+---
+
+## AI Engine
+
+The application features a configurable AI provider architecture
+that supports both cloud-based and local AI inference.
+
+| Provider | Model Configuration | Purpose |
+|---|---|---|
+| Google Gemini | Gemini 2.5 Flash | Cloud-based AI code analysis |
+| Ollama | CodeLlama | Local AI inference and development |
+
+Google Gemini provides cloud-based code analysis suitable for
+hosted deployments, while Ollama enables local AI inference
+without relying on an external AI API.
+
+The active AI provider can be configured through the
+`AI_PROVIDER` environment variable.
+
+```env
+AI_PROVIDER=gemini
+GEMINI_MODEL=gemini-2.5-flash
+```
+
+For local AI inference:
+
+```env
+AI_PROVIDER=ollama
+OLLAMA_MODEL=codellama
+```
+
+The provider abstraction allows the application to switch
+between supported AI engines without changing the core
+review workflow.
+
+---
+
+## Engineering Highlights
+
+| Engineering Concept | Implementation |
+|---|---|
+| Full-Stack Development | MERN architecture |
+| AI Integration | Configurable Gemini and Ollama providers |
+| REST API Design | Express-based API endpoints |
+| Authentication | JWT and bcrypt |
+| Input Validation | Shared client and server validation rules |
+| Structured AI Output | Parsing and validation of AI responses |
+| Weighted Scoring | Server-side code quality evaluation |
+| Database Persistence | MongoDB and Mongoose |
+| Large Code Handling | Targeted edits instead of complete rewrites |
+| Error Handling | Centralised middleware and retry mechanisms |
+| API Security | Helmet, CORS and rate limiting |
+| Automated Testing | Jest, Supertest and Node test runner |
+| Continuous Integration | GitHub Actions |
+| Developer Experience | Monaco Editor and GitHub integration |
+
+---
+
+## System Architecture
+
 ```mermaid
 flowchart TD
-    U[Developer] --> C[React + Monaco Editor]
-    C -->|REST API| A[Express API]
-    A --> V[Authentication and input validation]
-    V --> R[Review service]
-    R --> P{AI provider}
-    P --> O[Ollama]
-    P --> G[Google Gemini]
-    O --> S[Response validation and scoring]
-    G --> S
-    S --> D[(MongoDB)]
-    S -->|Structured review| C
-    D -->|Review history| A
+    A[Developer] --> B[React Frontend]
+    B --> C[Monaco Code Editor]
+    B --> D[GitHub Import]
+    C --> E[Express REST API]
+    D --> E
+    E --> F[Authentication and Input Validation]
+    F --> G[AI Provider Layer]
+    G --> H[Google Gemini]
+    G --> I[Ollama]
+    H --> J[Response Parsing and Validation]
+    I --> J
+    J --> K[Weighted Scoring Engine]
+    K --> L[MongoDB Database]
+    K --> M[Structured Review Results]
+    M --> B
+    L --> N[Dashboard and Review History]
+    N --> B
 ```
-Review Pipeline
-Validate the submitted code and selected language.
-Request structured findings from the configured AI provider.
-Parse and validate the response.
-Calculate category scores and the overall quality score.
-Validate suggested JavaScript or TypeScript syntax when applicable.
-Persist the review and return the results to the client.
-Scoring Model
-Category	Weight
-Correctness	30%
-Security	25%
-Performance	15%
-Maintainability	15%
-Code Quality	15%
-Total	100%
-Scores and complexity estimates are decision-support indicators, not guarantees of correctness.
-Tech Stack
-Layer	Technology
-Frontend	React 19, Vite, React Router, Monaco Editor
-Backend	Node.js 22, Express 5
-Database	MongoDB, Mongoose 9
-Artificial intelligence	Ollama (default), Google Gemini
-Authentication	JWT, bcrypt
-Security	Helmet, CORS, rate limiting
-Testing	Jest, Supertest, Node test runner
-Developer tooling	GitHub Actions, Oxlint, Postman
-Getting Started
-Prerequisites
-Node.js 22
-MongoDB — local or Atlas
-Ollama or a Google Gemini API key
-1. Clone the repository
+
+### Review Workflow
+
+1. The developer selects a programming language.
+2. Source code is pasted or imported from GitHub.
+3. The application validates the submitted input.
+4. The configured AI provider analyses the source code.
+5. The backend parses and validates the AI response.
+6. The scoring engine calculates the overall quality score.
+7. Issues and complexity estimates are displayed.
+8. Improved code is generated when applicable.
+9. The review is stored in MongoDB.
+10. The developer can revisit the review from their history.
+
+Submitted source code is analysed but never executed by the
+application.
+
+For files exceeding 6,000 characters or 180 lines, the system
+uses targeted edits rather than requesting a complete rewrite.
+
+---
+
+## Code Scoring System
+
+The application evaluates source code using a weighted
+five-category scoring model.
+
+| Category | Weight |
+|---|---:|
+| Correctness | 30% |
+| Security | 25% |
+| Performance | 15% |
+| Maintainability | 15% |
+| Code Quality | 15% |
+| **Total** | **100%** |
+
+The overall score is calculated on the server using issue
+severity and source-code checks.
+
+The scoring mechanism provides a structured evaluation
+rather than relying entirely on an arbitrary AI-generated
+numerical rating.
+
+---
+
+## Technology Stack
+
+### Frontend
+
+- React 19
+- Vite
+- React Router
+- Monaco Editor
+- JavaScript
+
+### Backend
+
+- Node.js 22
+- Express.js 5
+- REST APIs
+
+### Database
+
+- MongoDB
+- Mongoose 9
+
+### Artificial Intelligence
+
+- Google Gemini API
+- Ollama
+- CodeLlama
+- Structured AI response processing
+
+### Authentication and Security
+
+- JSON Web Tokens (JWT)
+- bcrypt
+- Helmet
+- CORS
+- API rate limiting
+
+### Testing and Developer Tools
+
+- Jest
+- Supertest
+- Node test runner
+- Postman
+- Oxlint
+- GitHub Actions
+- Git and GitHub
+
+### Deployment
+
+- Vercel
+- MongoDB Atlas
+
+---
+
+## Application Screenshots
+
+<!--
+Add your application screenshots inside a docs/screenshots
+directory and uncomment the corresponding image links.
+
+### Code Review Interface
+
+![Code Review](docs/screenshots/review.png)
+
+### AI Review Results
+
+![Review Results](docs/screenshots/results.png)
+
+### Suggested Code Comparison
+
+![Suggested Code](docs/screenshots/suggested-code.png)
+
+### Dashboard
+
+![Dashboard](docs/screenshots/dashboard.png)
+
+### GitHub Repository Import
+
+![GitHub Import](docs/screenshots/github-import.png)
+
+### Review History
+
+![History](docs/screenshots/history.png)
+-->
+
+---
+
+## Getting Started
+
+### Prerequisites
+
+Make sure the following are installed or configured:
+
+- [Node.js 22](https://nodejs.org/)
+- [Git](https://git-scm.com/)
+- [MongoDB](https://www.mongodb.com/)
+- [Google Gemini API Key](https://aistudio.google.com/apikey)
+  or [Ollama](https://ollama.com/)
+
+### 1. Clone the Repository
+
 ```bash
 git clone https://github.com/aadityakumar-netizen/AI-CODE-REVIEWER.git
+
 cd AI-CODE-REVIEWER
 ```
-2. Configure and start the backend
+
+### 2. Backend Setup
+
 ```bash
 cd server
 npm install
+```
+
+Create a `.env` file inside the `server` directory using
+the root `.env.example` file as a reference.
+
+For macOS/Linux:
+
+```bash
 cp ../.env.example .env
 ```
-On Windows Command Prompt, use `copy ..\.env.example .env` instead of `cp`.
-Edit `server/.env` with your MongoDB URI, JWT secret and AI provider configuration. If using Ollama, start Ollama and download the configured model:
-```bash
-ollama pull codellama
+
+For Windows Command Prompt:
+
+```cmd
+copy ..\.env.example .env
 ```
-Start the backend:
+
+Configure the required environment variables and start
+the backend:
+
 ```bash
 npm run dev
 ```
-API: `http://localhost:5000`
-3. Configure and start the frontend
-In a second terminal, from the repository root:
+
+Backend URL:
+
+```text
+http://localhost:5000
+```
+
+### 3. Frontend Setup
+
+Open a second terminal from the project root.
+
 ```bash
 cd client
 npm install
+```
+
+For macOS/Linux:
+
+```bash
 cp .env.example .env
+```
+
+For Windows Command Prompt:
+
+```cmd
+copy .env.example .env
+```
+
+Start the frontend:
+
+```bash
 npm run dev
 ```
-On Windows Command Prompt, use `copy .env.example .env` instead of `cp`.
-Open `http://localhost:5173` in your browser.
-Environment Variables
-Backend (`server/.env`)
-Variable	Description	Default
-`PORT`	API port	`5000`
-`NODE_ENV`	Environment mode	`development`
-`CORS_ORIGIN`	Allowed frontend origin	`http://localhost:5173`
-`MONGODB_URI`	MongoDB connection string	Required
-`JWT_SECRET`	Token signing secret	Required
-`JWT_EXPIRES_IN`	Token lifetime	`7d`
-`AI_PROVIDER`	`ollama` or `gemini`	`ollama`
-`OLLAMA_BASE_URL`	Ollama server address	`http://127.0.0.1:11434`
-`OLLAMA_MODEL`	Ollama model	`codellama`
-`GEMINI_API_KEY`	Required for Gemini	None
-`GEMINI_MODEL`	Gemini model	`gemini-2.5-flash`
-Frontend (`client/.env`)
-Variable	Description	Default
-`VITE_API_BASE_URL`	Backend API base URL	`http://localhost:5000/api`
-Never commit real credentials or expose server-side secrets through frontend environment variables.
-API Reference
-Protected endpoints require `Authorization: Bearer <token>`.
-Method	Endpoint	Description	Auth
-GET	`/api/health`	Health check	No
-POST	`/api/auth/register`	Create an account	No
-POST	`/api/auth/login`	Authenticate and receive a token	No
-GET	`/api/auth/me`	Get current user	Yes
-POST	`/api/reviews`	Create a review	Yes
-GET	`/api/reviews`	List user reviews	Yes
-GET	`/api/reviews/:id`	Retrieve a review	Yes
-POST	`/api/reviews/:id/suggested-code`	Generate suggested code	Yes
-DELETE	`/api/reviews/:id`	Delete a review	Yes
-GET	`/api/github/repository?url=`	Import public repository files	Yes
-Example Request
-`POST /api/reviews`
+
+Frontend URL:
+
+```text
+http://localhost:5173
+```
+
+### 4. Optional Ollama Setup
+
+If using Ollama instead of Gemini, install Ollama and
+download the configured model:
+
+```bash
+ollama pull codellama
+```
+
+Ensure that the Ollama service is running before
+submitting a review.
+
+---
+
+## Environment Variables
+
+### Backend Configuration
+
+Create `server/.env`:
+
+```env
+PORT=5000
+NODE_ENV=development
+
+CORS_ORIGIN=http://localhost:5173
+
+MONGODB_URI=your_mongodb_connection_string
+
+JWT_SECRET=your_secure_jwt_secret
+JWT_EXPIRES_IN=7d
+
+AI_PROVIDER=gemini
+
+GEMINI_API_KEY=your_gemini_api_key
+GEMINI_MODEL=gemini-2.5-flash
+
+OLLAMA_BASE_URL=http://127.0.0.1:11434
+OLLAMA_MODEL=codellama
+```
+
+| Variable | Description | Default |
+|---|---|---|
+| `PORT` | Backend API port | `5000` |
+| `NODE_ENV` | Application environment | `development` |
+| `CORS_ORIGIN` | Allowed frontend origin | `http://localhost:5173` |
+| `MONGODB_URI` | MongoDB connection string | Required |
+| `JWT_SECRET` | JWT signing secret | Required |
+| `JWT_EXPIRES_IN` | Authentication token lifetime | `7d` |
+| `AI_PROVIDER` | Active AI provider | `ollama` |
+| `GEMINI_API_KEY` | Gemini authentication key | Required for Gemini |
+| `GEMINI_MODEL` | Gemini model | `gemini-2.5-flash` |
+| `OLLAMA_BASE_URL` | Ollama service URL | `http://127.0.0.1:11434` |
+| `OLLAMA_MODEL` | Local AI model | `codellama` |
+
+The example above explicitly selects Gemini. If no provider
+is specified, the documented application default is Ollama.
+
+### Frontend Configuration
+
+Create `client/.env`:
+
+```env
+VITE_API_BASE_URL=http://localhost:5000/api
+```
+
+| Variable | Description |
+|---|---|
+| `VITE_API_BASE_URL` | Backend REST API base URL |
+
+Never commit actual API keys, database credentials or
+JWT secrets to version control.
+
+---
+
+## API Reference
+
+Protected endpoints require a valid JWT in the
+Authorization header.
+
+```http
+Authorization: Bearer <token>
+```
+
+### Authentication Endpoints
+
+| Method | Endpoint | Description | Auth |
+|---|---|---|---|
+| POST | `/api/auth/register` | Register a new user | No |
+| POST | `/api/auth/login` | Authenticate a user | No |
+| GET | `/api/auth/me` | Get current user | Yes |
+
+### Review Endpoints
+
+| Method | Endpoint | Description | Auth |
+|---|---|---|---|
+| POST | `/api/reviews` | Create an AI review | Yes |
+| GET | `/api/reviews` | Retrieve review history | Yes |
+| GET | `/api/reviews/:id` | Retrieve a specific review | Yes |
+| POST | `/api/reviews/:id/suggested-code` | Generate suggested code | Yes |
+| DELETE | `/api/reviews/:id` | Delete a review | Yes |
+
+### GitHub Integration
+
+| Method | Endpoint | Description | Auth |
+|---|---|---|---|
+| GET | `/api/github/repository?url=` | Fetch public repository files | Yes |
+
+### System Endpoint
+
+| Method | Endpoint | Description | Auth |
+|---|---|---|---|
+| GET | `/api/health` | API health check | No |
+
+### Example Review Request
+
+```http
+POST /api/reviews
+Content-Type: application/json
+Authorization: Bearer <token>
+```
+
 ```json
 {
   "language": "javascript",
   "sourceCode": "function add(a, b) { return a - b; }"
 }
 ```
-API Limits
-Overall: 300 requests per 15 minutes.
-AI requests: 20 per 15 minutes.
-Request body: 1 MB maximum.
-Testing
+
+The review identifies issues in the submitted code and
+provides structured feedback, a quality score, complexity
+estimates and suggested improvements when available.
+
+### API Limits
+
+| Resource | Limit |
+|---|---|
+| General API requests | 300 per 15 minutes |
+| AI requests | 20 per 15 minutes |
+| Request body | 1 MB |
+
+---
+
+## Testing and CI/CD
+
+The application includes automated testing and continuous
+integration to improve reliability and maintainability.
+
+### Backend Tests
+
 ```bash
-# Backend (from repository root)
 cd server
 npm test
+```
 
-# Frontend (from repository root)
+### Frontend Tests
+
+From the project root:
+
+```bash
 cd client
 npm test
+```
+
+### Linting
+
+```bash
 npm run lint
+```
+
+### Production Build
+
+```bash
 npm run build
 ```
-GitHub Actions runs backend tests, frontend lint and frontend build on pushes and pull requests to `main` or `master`.
-Project Structure
+
+### Continuous Integration
+
+GitHub Actions runs the configured checks on pushes and
+pull requests targeting the `main` or `master` branch.
+
+The CI pipeline includes:
+
+- Backend automated tests.
+- Frontend linting.
+- Frontend production build verification.
+
+---
+
+## Project Structure
+
 ```text
 AI-CODE-REVIEWER/
-├── .github/workflows/       # CI pipeline
-├── client/
+│
+├── .github/
+│   └── workflows/          # Continuous integration
+│
+├── client/                 # React frontend
 │   ├── src/
-│   │   ├── components/      # Editor, results and layout
-│   │   ├── context/         # Authentication state
-│   │   ├── pages/           # Review, Dashboard, History, GitHub, Auth
-│   │   ├── services/        # API client
-│   │   └── utils/           # Client helpers
-│   └── tests/
-├── server/
-│   ├── postman/             # API collection
-│   ├── review-input/        # Shared input validation rules
+│   │   ├── components/     # Reusable UI and editor components
+│   │   ├── context/        # Authentication state
+│   │   ├── pages/          # Application pages
+│   │   ├── services/       # API communication
+│   │   └── utils/          # Client-side utilities
+│   └── tests/              # Frontend tests
+│
+├── server/                 # Express backend
+│   ├── postman/            # API testing collection
+│   ├── review-input/       # Shared input validation rules
 │   ├── src/
-│   │   ├── config/          # Environment and database
-│   │   ├── controllers/     # Request handlers
-│   │   ├── middleware/      # Auth, validation, errors and limits
-│   │   ├── models/          # User and Review schemas
-│   │   ├── routes/          # REST API routes
-│   │   ├── services/        # AI providers and review logic
-│   │   └── utils/           # Scoring, parsing and tokens
-│   └── tests/
-└── .env.example
+│   │   ├── config/         # Database and environment configuration
+│   │   ├── controllers/    # Request handlers
+│   │   ├── middleware/     # Authentication and validation
+│   │   ├── models/         # MongoDB schemas
+│   │   ├── routes/         # REST API endpoints
+│   │   ├── services/       # AI providers and review logic
+│   │   └── utils/          # Scoring, parsing and token utilities
+│   └── tests/              # Backend tests
+│
+├── .env.example            # Environment variable template
+└── README.md               # Project documentation
 ```
-Deployment
-Deploy the frontend and backend as separate services.
-Service	Configuration
-Backend	Deploy `server/` to a compatible Node.js host. For a persistent Node service, use `npm start`. Set `NODE_ENV=production` and configure `CORS_ORIGIN`.
-Frontend	Build `client/` with `VITE_API_BASE_URL` pointing to the deployed API, including `/api`. Serve `client/dist`.
-Database	Configure a reachable MongoDB instance, such as MongoDB Atlas.
-AI provider	Use Gemini for hosted environments unless the backend can reach an Ollama instance.
-The frontend build requires access to `server/review-input`, so retain the entire repository in the build environment. Configure SPA fallback routing to serve `index.html` for client-side routes. For serverless hosting, use the host-specific backend entry point and routing configuration.
-Security and Known Limitations
-Submitted code is not executed by the application.
-AI findings and complexity estimates may be inaccurate or incomplete. Independently review and test all suggested changes.
-GitHub import supports public repositories only and is subject to GitHub's unauthenticated API rate limits.
-Large submissions receive targeted edits; they may not include a complete rewritten file.
-Source code is sent to the configured AI provider and reviews are saved in MongoDB. Avoid submitting secrets or confidential code without appropriate authorisation.
-Author
-Aditya — MERN Stack Developer | Aspiring Software Development Engineer
-GitHub Profile
+
 ---
+
+## Security
+
+Security measures implemented in the application include:
+
+- JWT-based authentication.
+- Password hashing using bcrypt.
+- Protected API endpoints.
+- User-specific review access.
+- Helmet security headers.
+- Cross-Origin Resource Sharing configuration.
+- API rate limiting.
+- Request body size restrictions.
+- Server-side input validation.
+- Structured AI response validation.
+- Syntax validation for suggested JavaScript and TypeScript.
+- Environment-based credential management.
+
+Submitted source code is never executed by the application.
+
+When using a cloud AI provider, submitted source code may
+be transmitted to that provider for analysis. Users should
+avoid submitting confidential code, credentials or secrets
+without appropriate authorisation.
+
+---
+
+## Deployment
+
+The frontend and backend can be deployed as separate services.
+
+### Backend Deployment
+
+Deploy the backend from the `server/` directory.
+
+Configure the required environment variables, including:
+
+```env
+NODE_ENV=production
+CORS_ORIGIN=https://your-frontend-url
+AI_PROVIDER=gemini
+MONGODB_URI=your_mongodb_atlas_uri
+JWT_SECRET=your_secure_jwt_secret
+GEMINI_API_KEY=your_gemini_api_key
+```
+
+For a conventional Node.js host, use:
+
+```bash
+npm start
+```
+
+For serverless hosting, use the platform-specific
+configuration provided by the project.
+
+### Frontend Deployment
+
+Configure the production API URL:
+
+```env
+VITE_API_BASE_URL=https://your-backend-url/api
+```
+
+Build the frontend:
+
+```bash
+npm run build
+```
+
+The frontend depends on shared validation rules located
+inside `server/review-input`. Therefore, the deployment
+build requires access to the complete repository.
+
+Configure the hosting platform to support client-side
+routing by serving `index.html` for application routes.
+
+For cloud deployments, Gemini is recommended unless the
+backend has access to a running Ollama instance.
+
+---
+
+## Known Limitations
+
+- AI-generated findings may be inaccurate or incomplete.
+- Complexity estimates should be independently verified.
+- Suggested code should be reviewed and tested before use.
+- GitHub integration currently supports public repositories.
+- GitHub imports are subject to API rate limits.
+- Large source files may receive targeted edits instead of
+  complete code rewrites.
+- AI provider availability, quotas and response times may
+  affect review generation.
+- The application does not execute submitted source code.
+
+---
+
+## Future Enhancements
+
+Potential improvements planned for future development:
+
+- Additional programming language support.
+- Multi-file and repository-level code analysis.
+- GitHub pull request review integration.
+- Downloadable code review reports.
+- Advanced static analysis integration.
+- Customisable code quality rules.
+- Historical code quality trends.
+- Expanded automated testing recommendations.
+- IDE and VS Code extension integration.
+
+These features represent potential future improvements
+and are not necessarily implemented in the current version.
+
+---
+
+## Author
+
 <div align="center">
-Built to make code reviews more accessible, structured and actionable.
-If you find this project useful, consider giving it a star.
+
+### Aditya Kumar
+
+**MERN Stack Developer | Aspiring Software Development Engineer**
+
+Passionate about full-stack development, artificial intelligence,
+problem-solving and building scalable software applications.
+
+[![GitHub](https://img.shields.io/badge/GitHub-aadityakumar--netizen-181717?style=for-the-badge&logo=github)](https://github.com/aadityakumar-netizen)
+
+</div>
+
+---
+
+<div align="center">
+
+### Built with MERN Stack & Artificial Intelligence
+
+**Analyse smarter. Code better. Build confidently.**
+
+If you find this project useful, consider giving the
+repository a star.
+
 </div>
