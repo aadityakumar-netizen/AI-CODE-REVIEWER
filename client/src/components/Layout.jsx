@@ -43,7 +43,8 @@ function Layout({ children }) {
       <header className="topbar">
         <div className="topbar-inner">
           <Link to="/" className="brand">
-            AI Code Reviewer
+            <img src="/favicon.svg" className="brand-logo" alt="" width="30" height="30" />
+            <span>AI Code Reviewer</span>
           </Link>
 
           <div className="topbar-right">
