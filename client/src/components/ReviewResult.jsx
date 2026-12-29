@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { generateSuggestedCode } from '../services/reviewService';
 import { hasIssueLine } from '../utils/issueLines';
 import { reviewInputError } from '../utils/languageMismatch';
@@ -60,7 +61,7 @@ function SuggestedCode({ review, suggestion, setSuggestion }) {
   const unchanged = !review.issues?.length && improvedCode === review.sourceCode;
 
   async function generate() {
-    if (loading || hasCode) return;
+    if (loading || hasCode || review.guest) return;
     setLoading(true);
     setError('');
     try {
@@ -117,6 +118,8 @@ function SuggestedCode({ review, suggestion, setSuggestion }) {
           )}
           <pre><code>{improvedCode}</code></pre>
         </>
+      ) : review.guest ? (
+        <p className="suggestion-note">Improved code was not returned in this guest review. <Link to="/register">Create an account</Link> to unlock on-demand generation for future reviews.</p>
       ) : inputProblem ? (
         <p className="suggestion-note">Cannot generate a suggestion for this saved input. {inputProblem.message}</p>
       ) : (

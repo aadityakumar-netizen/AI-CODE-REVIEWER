@@ -93,6 +93,7 @@ function LoginPage() {
           Don't have an account?{' '}
           <Link to="/register">Create one</Link>
         </p>
+        <p className="auth-switch"><Link to="/">Try a guest review</Link></p>
       </div>
     </div>
   );

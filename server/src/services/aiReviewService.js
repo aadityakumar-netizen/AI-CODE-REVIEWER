@@ -104,7 +104,7 @@ function parseReview(rawResponse, sourceCode, language, mode) {
   return withComparison(review, review.complexity, output.suggestedComplexity);
 }
 
-async function generateReview({ language, sourceCode }, provider = getAIProvider()) {
+async function generateReview({ language, sourceCode, singleAttempt = false }, provider = getAIProvider()) {
   async function requestReview(mode, timeoutMs) {
     const prompt = buildReviewPrompt({ language, sourceCode, mode });
     const raw = await provider.complete(prompt, { mode, timeoutMs });
@@ -115,12 +115,12 @@ async function generateReview({ language, sourceCode }, provider = getAIProvider
   try {
     review = await requestReview(initialReviewMode(sourceCode), 90000);
   } catch (error) {
-    if (!error.retryable) throw error;
+    if (singleAttempt || !error.retryable) throw error;
     // Request a compact report with one targeted fix. This is already
     // the second call, so don't start another generation afterwards.
     return requestReview('findings', 60000);
   }
-  if (!review.improvedCode && review.issues.length) {
+  if (!singleAttempt && !review.improvedCode && review.issues.length) {
     try {
       const suggestion = await generateSuggestedCode(
         { language, sourceCode, issues: review.issues, complexity: review.complexity }, provider, { afterReview: true }

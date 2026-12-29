@@ -5,6 +5,7 @@ const env = {
   nodeEnv: process.env.NODE_ENV || 'development',
   mongodbUri: process.env.MONGODB_URI,
   corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:5173',
+  corsPreviewOrigins: process.env.CORS_PREVIEW_ORIGINS || '',
 
   aiProvider: process.env.AI_PROVIDER || 'ollama',
 

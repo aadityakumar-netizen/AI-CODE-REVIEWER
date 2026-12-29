@@ -19,9 +19,10 @@ function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
 
+          <Route path="/" element={<ReviewPage />} />
+
           {/* Protected routes */}
           <Route element={<ProtectedRoute />}>
-            <Route path="/" element={<ReviewPage />} />
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/history" element={<HistoryPage />} />
             <Route path="/github" element={<GitHubPage />} />

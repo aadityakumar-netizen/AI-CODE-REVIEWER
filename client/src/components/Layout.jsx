@@ -25,7 +25,7 @@ function Layout({ children }) {
     }
 
     check();
-    const interval = setInterval(check, 5000);
+    const interval = setInterval(check, 30000);
 
     return () => {
       mounted = false;
@@ -35,7 +35,7 @@ function Layout({ children }) {
 
   function handleLogout() {
     logout();
-    navigate('/login', { replace: true });
+    navigate('/', { replace: true });
   }
 
   return (
@@ -123,7 +123,10 @@ function Layout({ children }) {
                 </div>
               </>
             ) : (
-              <nav className="auth-nav">
+              <nav className="auth-nav" aria-label="Guest navigation">
+                <Link to="/" className="auth-nav-link">
+                  Review
+                </Link>
                 <Link to="/login" className="auth-nav-link">
                   Login
                 </Link>

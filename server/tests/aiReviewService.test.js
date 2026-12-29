@@ -94,3 +94,21 @@ test('provides a deterministic SQL injection fix when the model omits improved c
   expect(result.improvedCode).toContain('WHERE id = ?');
   expect(result.improvedCode).toContain('database.query(query, [id])');
 });
+
+test('guest review does not retry malformed AI responses', async () => {
+  const provider = { complete: jest.fn().mockResolvedValue('not JSON') };
+  await expect(generateReview({ language: 'javascript', sourceCode: 'const x = 1;', singleAttempt: true }, provider))
+    .rejects.toThrow(/Could not extract valid JSON/);
+  expect(provider.complete).toHaveBeenCalledTimes(1);
+});
+
+test('guest review does not make a second call for missing suggested code', async () => {
+  const provider = { complete: jest.fn().mockResolvedValue(JSON.stringify({
+    summary: 'Possible bug.', strengths: [], improvedCode: '',
+    issues: [{ type: 'bug', severity: 'medium', line: 1, title: 'Incorrect operator',
+      explanation: 'Subtraction.', suggestion: 'Use addition.' }],
+  })) };
+  const result = await generateReview({ language: 'javascript', sourceCode: 'function add(a,b){return a-b;}', singleAttempt: true }, provider);
+  expect(result.issues).toHaveLength(1);
+  expect(provider.complete).toHaveBeenCalledTimes(1);
+});
