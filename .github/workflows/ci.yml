@@ -23,6 +23,11 @@ jobs:
             server/package-lock.json
             client/package-lock.json
 
+      - name: Verify pull request integration workflow
+        run: |
+          cmp client/public/ai-code-review.yml .github/workflows/ai-code-review.yml
+          python3 tests/pr_workflow_test.py
+
       - name: Install server dependencies
         working-directory: server
         run: npm ci

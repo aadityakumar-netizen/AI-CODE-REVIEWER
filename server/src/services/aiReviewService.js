@@ -116,17 +116,17 @@ function parseReview(rawResponse, sourceCode, language, mode, analysis) {
   return withComparison(review, review.complexity, output.suggestedComplexity);
 }
 
-async function generateReview({ language, sourceCode, singleAttempt = false }, provider = getAIProvider()) {
+async function generateReview({ language, sourceCode, singleAttempt = false, changedLines }, provider = getAIProvider()) {
   const analysis = analyzeStatic(language, sourceCode);
   async function requestReview(mode, timeoutMs) {
-    const prompt = buildReviewPrompt({ language, sourceCode, mode, staticAnalysis: analysis });
+    const prompt = buildReviewPrompt({ language, sourceCode, mode, staticAnalysis: analysis, changedLines });
     const raw = await provider.complete(prompt, { mode, timeoutMs });
     return parseReview(raw, sourceCode, language, mode, analysis);
   }
 
   let review;
   try {
-    review = await requestReview(initialReviewMode(sourceCode), 90000);
+    review = await requestReview(changedLines ? 'findings' : initialReviewMode(sourceCode), 90000);
   } catch (error) {
     if (singleAttempt || !error.retryable) throw error;
     // Request a compact report with one targeted fix. This is already
