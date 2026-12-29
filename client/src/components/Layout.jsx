@@ -97,6 +97,13 @@ function Layout({ children }) {
                   </NavLink>
 
                   <NavLink
+                    to="/vscode"
+                    className={({ isActive }) => isActive ? 'nav-link active' : 'nav-link'}
+                  >
+                    VS Code
+                  </NavLink>
+
+                  <NavLink
                     to="/history"
                     className={({ isActive }) =>
                       isActive
@@ -127,6 +134,9 @@ function Layout({ children }) {
                 <Link to="/" className="auth-nav-link">
                   Review
                 </Link>
+                <NavLink to="/vscode" className={({ isActive }) => isActive ? 'nav-link active' : 'nav-link'}>
+                  VS Code
+                </NavLink>
                 <Link to="/login" className="auth-nav-link">
                   Login
                 </Link>
