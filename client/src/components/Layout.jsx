@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Link, useNavigate } from 'react-router-dom';
+import { NavLink, Link, useNavigate, useMatch } from 'react-router-dom';
 
 import { checkHealth } from '../services/api';
 import { startHealthMonitor } from '../services/healthMonitor';
@@ -12,6 +12,7 @@ function Layout({ children }) {
 
   const { user, isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
+  const reviewRoute = useMatch('/');
 
   useEffect(() => startHealthMonitor(checkHealth, setBackendStatus), []);
 
@@ -21,7 +22,7 @@ function Layout({ children }) {
   }
 
   return (
-    <div className="layout">
+    <div className={reviewRoute ? "layout layout-review" : "layout"}>
       <header className="topbar">
         <div className="topbar-inner">
           <Link to="/" className="brand">
