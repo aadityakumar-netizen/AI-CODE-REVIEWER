@@ -41,14 +41,12 @@ async function request(path, options = {}) {
   return data;
 }
 
-export async function checkHealth() {
-  const response = await fetch(`${API_BASE_URL}/health`);
-
-  if (!response.ok) {
-    throw new Error('Backend unavailable');
-  }
-
-  return response.json();
+export async function checkHealth({ signal } = {}) {
+  const response = await fetch(`${API_BASE_URL}/health`, { signal, cache: 'no-store' });
+  if (!response.ok) throw new Error('Service unavailable');
+  const data = await response.json();
+  if (data?.success !== true) throw new Error('Invalid health response');
+  return data;
 }
 
 export default request;
