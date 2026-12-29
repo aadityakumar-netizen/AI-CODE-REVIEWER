@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { NavLink, Link, useNavigate } from 'react-router-dom';
 
 import { checkHealth } from '../services/api';
+import { startHealthMonitor } from '../services/healthMonitor';
 import { useAuth } from '../context/AuthContext';
 
 import './Layout.css';
@@ -12,26 +13,7 @@ function Layout({ children }) {
   const { user, isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
 
-  useEffect(() => {
-    let mounted = true;
-
-    async function check() {
-      try {
-        await checkHealth();
-        if (mounted) setBackendStatus('connected');
-      } catch {
-        if (mounted) setBackendStatus('disconnected');
-      }
-    }
-
-    check();
-    const interval = setInterval(check, 30000);
-
-    return () => {
-      mounted = false;
-      clearInterval(interval);
-    };
-  }, []);
+  useEffect(() => startHealthMonitor(checkHealth, setBackendStatus), []);
 
   function handleLogout() {
     logout();
@@ -48,19 +30,6 @@ function Layout({ children }) {
           </Link>
 
           <div className="topbar-right">
-            <span className={`status status-${backendStatus}`}>
-              <span className="status-dot" />
-
-              {backendStatus === 'checking' &&
-                'Checking backend...'}
-
-              {backendStatus === 'connected' &&
-                'Backend connected'}
-
-              {backendStatus === 'disconnected' &&
-                'Backend unreachable'}
-            </span>
-
             {isAuthenticated ? (
               <>
                 <nav className="nav">
@@ -153,7 +122,25 @@ function Layout({ children }) {
         </div>
       </header>
 
-      <main className="content">{children}</main>
+      <main className="content">
+        <div role="status" aria-live="polite" aria-atomic="true">
+          {(backendStatus === 'disconnected' || backendStatus === 'reconnecting') && (
+            <div className="service-notice">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 8v4m0 4h.01" />
+              </svg>
+              <div>
+                <strong>Service temporarily unavailable</strong>
+                <p>{backendStatus === 'reconnecting'
+                  ? 'Trying to reconnect…'
+                  : "We're having trouble connecting. Please try again shortly."}</p>
+              </div>
+            </div>
+          )}
+        </div>
+        {children}
+      </main>
     </div>
   );
 }
