@@ -135,6 +135,15 @@ code editing experience.
 - Generate missing suggested code from saved reviews.
 - Delete unwanted reviews.
 
+### Hybrid static analysis + AI
+
+- JavaScript and TypeScript: 23 curated ESLint rules (with the TypeScript parser for TS/TSX) detect common correctness, security and code-quality problems. Findings include rule IDs, source locations and deterministic explanations.
+- The same AI request receives those findings as evidence, adds context-aware recommendations, and proposes fixes. Results distinguish static-rule and AI findings, with source filters and approximate same-line duplicate removal.
+- Python, C++, Java and Go retain AI-only reviews. Static checking does not execute code, resolve imports, load project configuration or perform full compilation or type checking. Partial parsing, unsupported inputs and analyzer failures are explicitly labelled.
+- Static analysis is capped at 80,000 characters, 2,500 lines and 24 reported findings; results indicate truncation. No submitted code or project-supplied configuration is executed.
+
+Run the curated known-bug and clean-snippet regression benchmark from the server directory: `npm run benchmark:static`. It checks expected rule IDs on the included fixtures, not real-world accuracy or AI quality. The backend test suite checks the same dataset and the combined review integration.
+
 ### Instant guest review
 
 - Try the main editor and receive structured feedback without an account.
@@ -249,7 +258,7 @@ flowchart TD
 1. The developer selects a programming language.
 2. Source code is pasted or imported from GitHub.
 3. The application validates the submitted input.
-4. The configured AI provider analyses the source code.
+4. For JavaScript/TypeScript, ESLint checks source code against a fixed set of rules. The configured AI provider analyses the source code and receives the static findings as context.
 5. The backend parses and validates the AI response.
 6. The scoring engine calculates the overall quality score.
 7. Issues and complexity estimates are displayed.
@@ -281,10 +290,7 @@ five-category scoring model.
 | Code Quality | 15% |
 | **Total** | **100%** |
 
-The overall score is calculated on the server using issue
-severity and heuristic source-code checks. Given the same findings
-and source code, scoring is deterministic. AI findings may vary,
-so repeated reviews can produce different scores.
+The overall score is calculated on the server. Hybrid reviews score the merged static and AI findings by severity without applying overlapping heuristic source-code penalties. AI-only or skipped/unavailable static reviews retain the previous scoring approach. Stored historical scores are not recalculated. Given the same inputs and findings, scoring is deterministic; AI findings may vary between reviews.
 
 The scoring mechanism provides a structured evaluation
 rather than relying entirely on an arbitrary AI-generated
@@ -304,7 +310,7 @@ numerical rating.
 
 ### Backend
 
-- Node.js 22
+- Node.js 22.13+ (or supported newer LTS)
 - Express.js 5
 - REST APIs
 

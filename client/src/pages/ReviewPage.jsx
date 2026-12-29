@@ -144,6 +144,11 @@ function ReviewWorkspace({ guest }) {
           </select>
         </label>
 
+        <div className="review-engine-note">
+          {['javascript', 'typescript'].includes(language)
+            ? 'Hybrid analysis · ESLint + AI'
+            : 'AI analysis · Static rules currently available for JavaScript and TypeScript'}
+        </div>
         <CodeEditor
           value={sourceCode}
           language={language}

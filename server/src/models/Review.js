@@ -18,6 +18,10 @@ const issueSchema = new mongoose.Schema(
       type: Number,
     },
 
+    // Optional for reviews saved before hybrid analysis shipped.
+    source: { type: String, enum: ['static', 'ai'] },
+    ruleId: String,
+    column: { type: Number, min: 1 },
     title: {
       type: String,
       required: true,
@@ -48,6 +52,17 @@ const complexitySchema = new mongoose.Schema({
   space: String,
   spaceReason: String,
   optimization: String,
+}, { _id: false });
+
+const staticAnalysisSchema = new mongoose.Schema({
+  engine: String,
+  status: { type: String, enum: ['completed', 'partial', 'unsupported', 'skipped', 'unavailable'] },
+  reason: String,
+  ruleCount: Number,
+  totalFindings: Number,
+  reportedFindings: Number,
+  truncated: Boolean,
+  scoreMode: { type: String, enum: ['hybrid-findings', 'ai-heuristics'] },
 }, { _id: false });
 
 const reviewSchema = new mongoose.Schema(
@@ -128,6 +143,7 @@ const reviewSchema = new mongoose.Schema(
 
     complexity: complexitySchema,
     suggestedComplexity: complexitySchema,
+    staticAnalysis: staticAnalysisSchema,
 
     issues: {
       type: [issueSchema],

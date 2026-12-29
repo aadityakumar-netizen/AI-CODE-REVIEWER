@@ -26,7 +26,7 @@ function issueMatches(issue, terms) {
   return terms.some((term) => text.includes(term));
 }
 
-function calculateScoreBreakdown({ sourceCode = '', issues = [] } = {}) {
+function calculateScoreBreakdown({ sourceCode = '', issues = [], findingsOnly = false } = {}) {
   const code = String(sourceCode);
   const normalizedIssues = Array.isArray(issues) ? issues : [];
 
@@ -63,6 +63,14 @@ function calculateScoreBreakdown({ sourceCode = '', issues = [] } = {}) {
       default:
         break;
     }
+  }
+
+  // For hybrid reviews, the parsed static findings replace broad regular
+  // expression score penalties. This avoids counting the same issue twice
+  // or penalizing comments and strings. AI-only/legacy reviews keep the old
+  // scoring policy and weights; historical scores are never rewritten.
+  if (findingsOnly) {
+    return Object.fromEntries(Object.entries(scores).map(([key, value]) => [key, clamp(value)]));
   }
 
   // High-confidence source-code signals. We only apply these when the AI has

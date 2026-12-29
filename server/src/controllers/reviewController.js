@@ -31,6 +31,7 @@ async function createReview(req, res, next) {
       summary: aiOutput.summary,
       complexity: aiOutput.complexity,
       suggestedComplexity: aiOutput.suggestedComplexity,
+      staticAnalysis: aiOutput.staticAnalysis,
       issues: aiOutput.issues || [],
       strengths: aiOutput.strengths || [],
       improvedCode: aiOutput.improvedCode || '',
