@@ -1,10 +1,12 @@
 const RULES = require('./rules');
+const PYTHON_RULES = require('./pythonRules');
+const ALL_RULES = { ...RULES, ...PYTHON_RULES };
 
 const MAX_CHARACTERS = 80000;
 const MAX_LINES = 2500;
 const MAX_FINDINGS = 24;
 const PRIORITY = { critical: 4, high: 3, medium: 2, low: 1 };
-const SUPPORTED = new Set(['javascript', 'typescript']);
+const ENGINES = { javascript: 'ESLint', typescript: 'ESLint', python: 'Python syntax rules' };
 const ruleSettings = Object.fromEntries(Object.entries(RULES).map(([id, rule]) => [id, rule.options]));
 
 function sortFindings(issues) {
@@ -31,21 +33,28 @@ function formatMessage(message, lineCount) {
 
 function analyzeStatic(language, sourceCode) {
   const status = (state, reason, issues = [], totalFindings = 0) => ({
-    engine: SUPPORTED.has(language) ? 'ESLint' : null,
+    engine: Object.hasOwn(ENGINES, language) ? ENGINES[language] : null,
     status: state,
     reason,
-    ruleCount: SUPPORTED.has(language) ? Object.keys(RULES).length : 0,
+    ruleCount: language === 'python' ? Object.keys(PYTHON_RULES).length : Object.hasOwn(ENGINES, language) ? Object.keys(RULES).length : 0,
     totalFindings,
     reportedFindings: issues.length,
     truncated: totalFindings > issues.length,
     issues,
   });
-  if (!SUPPORTED.has(language)) return status('unsupported', 'Static rules are available for JavaScript and TypeScript only.');
+  if (!Object.hasOwn(ENGINES, language)) return status('unsupported', 'Static rules are available for JavaScript, TypeScript and Python only.');
   if (typeof sourceCode !== 'string' || sourceCode.length > MAX_CHARACTERS ||
       sourceCode.split(/\r\n?|\n/, MAX_LINES + 1).length > MAX_LINES) {
     return status('skipped', 'Static analysis is limited to 80,000 characters and 2,500 lines; AI review is still available.');
   }
   try {
+    if (language === 'python') {
+      const { partial, findings } = require('./python')(sourceCode);
+      const unique = Array.from(new Map(sortFindings(findings).map(issue => [`${issue.ruleId}:${issue.line}:${issue.column}`, issue])).values());
+      return status(partial ? 'partial' : 'completed', partial
+        ? 'The Python parser could not analyze all rules. This may be an incomplete snippet.' : null,
+      unique.slice(0, MAX_FINDINGS), unique.length);
+    }
     // Linter never executes the submission or resolves its imports. It receives
     // a fixed configuration and synthetic filename; comment directives cannot
     // disable our rules. TS parsing explicitly does not load a tsconfig.
@@ -96,12 +105,16 @@ function analyzeStatic(language, sourceCode) {
 function mergeFindings(staticIssues, aiIssues) {
   const independent = aiIssues.filter(ai => !staticIssues.some(finding => {
     if (ai.line !== finding.line || ai.line === null) return false;
+    // A conditional Python syntax risk is not proof of exploitability.
+    // Preserve a more severe contextual finding rather than silently
+    // suppressing it behind the conservative rule.
+    if (finding.ruleId === 'py-dynamic-execution' && PRIORITY[ai.severity] > PRIORITY[finding.severity]) return false;
     const text = `${ai.title} ${ai.explanation}`.toLowerCase();
     return finding.ruleId === 'parse-error'
       ? /syntax error|invalid syntax|parse error|could not be parsed/.test(text)
-      : RULES[finding.ruleId]?.matching.test(text);
+      : ALL_RULES[finding.ruleId]?.matching.test(text);
   }));
   return sortFindings([...staticIssues, ...independent]);
 }
 
-module.exports = { analyzeStatic, mergeFindings, MAX_CHARACTERS, MAX_LINES, MAX_FINDINGS };
+module.exports = { ALL_RULES, analyzeStatic, mergeFindings, MAX_CHARACTERS, MAX_LINES, MAX_FINDINGS };

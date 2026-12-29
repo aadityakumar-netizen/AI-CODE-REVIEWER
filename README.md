@@ -125,7 +125,7 @@ code editing experience.
 - Browse up to 12 source files.
 - Select individual files for AI-powered review.
 - Review repository code without manually copying files.
-- **Automatic pull request review:** a repository workflow checks added/modified lines using the hybrid engine for JavaScript and TypeScript and AI for the other supported languages. GitHub receives an advisory review with inline comments and a findings summary.
+- **Automatic pull request review:** a repository workflow checks added/modified lines using the hybrid engine for JavaScript, TypeScript and Python and AI for the other supported languages. GitHub receives an advisory review with inline comments and a findings summary.
 
 #### Enable automatic pull request reviews
 
@@ -147,7 +147,7 @@ The official project extension lets developers review an active source file or s
 - Use **AI Code Reviewer: Review Selection** or **AI Code Reviewer: Review Current File** from the Command Palette or the editor context menu.
 - Findings are linked to the original editor positions in Problems and the AI Code Reviewer Output panel, with hybrid/static provenance where supported.
 - View available suggested code in a separate read-only editor. No source files are changed or executed.
-- Reviews require explicit upload consent and are saved in account History. JavaScript/JSX and TypeScript/TSX receive hybrid analysis; Python, Java, C/C++ and Go use AI only. The client caps each submission at 80,000 characters and 2,500 lines.
+- Reviews require explicit upload consent and are saved in account History. JavaScript/JSX, TypeScript/TSX and Python receive hybrid analysis; Java, C/C++ and Go use AI only. The client caps each submission at 80,000 characters and 2,500 lines.
 
 Install by choosing **Extensions → … → Install from VSIX…**. Requires VS Code 1.96 or later. The extension is not published on the Marketplace. The source is in [extension/](extension/); run `npm test` there to run mocked editor-host and API tests, and `npm run package` to build the distributable with VSCE. CI checks that the released VSIX matches its source.
 
@@ -158,7 +158,7 @@ The private dashboard aggregates saved website and VS Code reviews without makin
 - Filter by UTC date range, programming language and scoring method (hybrid, AI-only or earlier scoring).
 - Review counts, mean and best scores, findings per review, severity and finding provenance, and average quality-category scores.
 - Observe daily, weekly or monthly score trends; only periods containing scored reviews are shown.
-- Identify recurring issue categories by the number of **distinct reviews** affected. Repeated flags in one review do not inflate recurrence. Specific recurring static rules are derived from known ESLint rule IDs, not free-form AI titles.
+- Identify recurring issue categories by the number of **distinct reviews** affected. Repeated flags in one review do not inflate recurrence. Specific recurring static rules are derived from known static rule IDs, not free-form AI titles.
 - Get targeted learning priorities from stored finding categories or verified static-rule IDs, with the supporting review and finding counts.
 - Compare recent and previous scores separately by language and scoring method, using non-overlapping windows of three to five scored reviews each. Scores are review observations, not a direct measure of developer skill.
 - Access, generate missing suggestions for and delete saved reviews in History.
@@ -169,7 +169,8 @@ Analytics are computed from metadata for the latest 1,000 matching saved reviews
 
 - JavaScript and TypeScript: 23 curated ESLint rules (with the TypeScript parser for TS/TSX) detect common correctness, security and code-quality problems. Findings include rule IDs, source locations and deterministic explanations.
 - The same AI request receives those findings as evidence, adds context-aware recommendations, and proposes fixes. Results distinguish static-rule and AI findings, with source filters and approximate same-line duplicate removal.
-- Python, C++, Java and Go retain AI-only reviews. Static checking does not execute code, resolve imports, load project configuration or perform full compilation or type checking. Partial parsing, unsupported inputs and analyzer failures are explicitly labelled.
+- Python: seven curated syntax-tree rules (using the Lezer Python parser) check mutable literal/collection-comprehension defaults, bare except clauses, potential direct eval/exec calls, repeated literal dictionary keys, identity comparisons with numeric/string literals, nonempty tuple assertions, and unreachable statements. These checks are deliberately conservative and do not perform semantic or scope analysis.
+- C++, Java and Go retain AI-only reviews. Static checking does not execute code, resolve imports, load project configuration or perform full compilation or type checking. Partial parsing, unsupported inputs and analyzer failures are explicitly labelled.
 - Static analysis is capped at 80,000 characters, 2,500 lines and 24 reported findings; results indicate truncation. No submitted code or project-supplied configuration is executed.
 
 Run the curated known-bug and clean-snippet regression benchmark from the server directory: `npm run benchmark:static`. It checks expected rule IDs on the included fixtures, not real-world accuracy or AI quality. The backend test suite checks the same dataset and the combined review integration.
@@ -288,7 +289,7 @@ flowchart TD
 1. The developer selects a programming language.
 2. Source code is pasted or imported from GitHub.
 3. The application validates the submitted input.
-4. For JavaScript/TypeScript, ESLint checks source code against a fixed set of rules. The configured AI provider analyses the source code and receives the static findings as context.
+4. For JavaScript/TypeScript, ESLint checks source code against a fixed set of rules; Python uses a syntax-tree analyzer. The configured AI provider analyses the source code and receives the static findings as context.
 5. The backend parses and validates the AI response.
 6. The scoring engine calculates the overall quality score.
 7. Issues and complexity estimates are displayed.

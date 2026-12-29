@@ -110,7 +110,7 @@ jobs:
               severity = str(issue.get("severity", "medium")).lower()
               if severity not in {"low", "medium", "high", "critical"}:
                   severity = "medium"
-              source = "Static · ESLint" if issue.get("source") == "static" else "AI"
+              source = "Static" if issue.get("source") == "static" else "AI"
               rule = " (" + safe(issue["ruleId"], 60) + ")" if issue.get("ruleId") else ""
               return "**" + severity.upper() + " · " + source + rule + "** — " + safe(issue.get("title"), 150) + "\n\n" + safe(issue.get("explanation")) + "\n\n**Suggestion:** " + safe(issue.get("suggestion"))
 

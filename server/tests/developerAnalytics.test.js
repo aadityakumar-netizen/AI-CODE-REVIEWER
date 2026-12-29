@@ -76,3 +76,14 @@ test('caps processing at latest 1000 matching reviews and marks truncated covera
   expect(result.summary).toMatchObject({reviewCount:1000,averageScore:100,bestScore:100});
   expect(result.recent).toHaveLength(5);
 });
+
+test('recognizes recurring Python rules without mixing AI-only and hybrid progress',()=>{
+  const result=summarize([
+    row('1',90,[issue('bug','py-mutable-default','static','high')],'hybrid-findings','python'),
+    row('2',91,[issue('bug','py-mutable-default','static','high')],'hybrid-findings','python'),
+    row('3',100,[],'ai-heuristics','python'),
+  ],filters);
+  expect(result.recurringRules).toEqual([expect.objectContaining({key:'py-mutable-default',reviewsAffected:2})]);
+  expect(result.recommendations).toEqual([expect.objectContaining({key:'py-mutable-default',action:expect.stringContaining('None')})]);
+  expect(result.progress).toEqual([expect.objectContaining({mode:'hybrid-findings',reviewCount:2}),expect.objectContaining({mode:'ai-heuristics',reviewCount:1})]);
+});

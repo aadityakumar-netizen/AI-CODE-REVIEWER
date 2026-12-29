@@ -28,7 +28,7 @@ function issueLocation(issue, snapshot) {
   return { line, character };
 }
 function provenance(issue) {
-  return issue?.source === 'static' ? 'Static · ESLint' : 'AI';
+  return issue?.source === 'static' ? 'Static' : 'AI';
 }
 function text(value, limit = 1000) {
   // Model output is untrusted. Strip terminal/control chars and cap display.
@@ -53,6 +53,7 @@ function normalizeReview(data) {
     summary: text(data.summary, 4000),
     issues,
     staticAnalysis: ['completed','partial','unsupported','skipped','unavailable'].includes(data.staticAnalysis?.status) ? data.staticAnalysis.status : 'unavailable',
+    engine: text(data.staticAnalysis?.engine, 80) || 'Static analysis',
     ruleCount: Number.isInteger(data.staticAnalysis?.ruleCount) ? data.staticAnalysis.ruleCount : 0,
     improvedCode: typeof data.improvedCode === 'string' && data.improvedCode.length <= 200000 ? data.improvedCode : '',
   };
@@ -63,7 +64,7 @@ function reportLines(review, snapshot, stale = false) {
   const lines = [
     'AI CODE REVIEWER',
     'Score: ' + review.score + '/100',
-    (hybrid ? 'Hybrid review · ESLint' + (review.staticAnalysis === 'partial' ? ' (partial scan)' : ' · ' + review.ruleCount + ' rules checked') + ' + AI' : 'AI review · Static analysis not available'),
+    (hybrid ? 'Hybrid review · ' + review.engine + (review.staticAnalysis === 'partial' ? ' (partial scan)' : ' · ' + review.ruleCount + ' rules checked') + ' + AI' : 'AI review · Static analysis not available'),
     staticCount + ' static findings · ' + (review.issues.length - staticCount) + ' AI findings',
     stale ? 'The document changed while reviewing. Locations refer to the submitted snapshot; no diagnostics were added.' : 'Advisory findings. No source files were modified.',
     '', 'Summary', review.summary, '', 'Findings',

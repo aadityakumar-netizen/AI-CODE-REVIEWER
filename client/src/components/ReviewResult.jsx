@@ -201,7 +201,7 @@ function ReviewIssues({ review, onJump }) {
               <span className="issue-severity">{issue.severity}</span>
               <span className="issue-type">{issue.type}</span>
               {issue.source && <span className={`finding-source ${issue.source === 'static' ? 'source-static' : 'source-ai'}`}>
-                {issue.source === 'static' ? 'Static · ESLint' : 'AI'}
+                {issue.source === 'static' ? 'Static' : 'AI'}
               </span>}
               {issue.ruleId && <span className="finding-rule">{issue.ruleId}</span>}
               {linked && (
@@ -231,7 +231,7 @@ function AnalysisOverview({ review }) {
       <div className="analysis-mode-row">
         <div>
           <h2>{hybrid ? 'Hybrid review' : 'AI review'}</h2>
-          <p>{hybrid ? `ESLint · ${meta.status === 'partial' ? 'Partial scan' : `${meta.ruleCount} rules checked`}` : 'Static analysis not run'}</p>
+          <p>{hybrid ? `${meta.engine || 'Static analysis'} · ${meta.status === 'partial' ? 'Partial scan' : `${meta.ruleCount} rules checked`}` : 'Static analysis not run'}</p>
         </div>
         {hybrid && <div className="analysis-counts">
           <div><strong>{staticCount}</strong><span>Static findings</span></div>

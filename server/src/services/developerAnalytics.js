@@ -1,4 +1,4 @@
-const RULES = require('./staticAnalysis/rules');
+const { ALL_RULES: RULES } = require('./staticAnalysis');
 
 const REVIEW_LIMIT = 1000;
 const LANGUAGES = ['javascript', 'typescript', 'python', 'c++', 'java', 'go'];

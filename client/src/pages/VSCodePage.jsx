@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import './VSCodePage.css';
 
-const PACKAGE = '/ai-code-reviewer-0.1.0.vsix';
+const PACKAGE = '/ai-code-reviewer-0.2.0.vsix';
 const commands = [
   ['Review Selection', 'Analyze one selected block of source code.'],
   ['Review Current File', 'Analyze the active file using its editor language mode.'],
@@ -18,11 +18,11 @@ export default function VSCodePage() {
         <div>
           <h1>Review code in VS Code</h1>
           <p>Get AI and static analysis feedback on your current file or selected code, directly in your editor.</p>
-          <a className="vscode-download" href={PACKAGE} download="ai-code-reviewer-0.1.0.vsix">
+          <a className="vscode-download" href={PACKAGE} download="ai-code-reviewer-0.2.0.vsix">
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" width="18" height="18"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
             Download extension
           </a>
-          <p className="vscode-meta">Version 0.1.0 · VSIX · VS Code 1.96 or newer</p>
+          <p className="vscode-meta">Version 0.2.0 · VSIX · VS Code 1.96 or newer</p>
         </div>
         <div className="vscode-product">
           <img src="/favicon.svg" alt="" width="68" height="68" />
@@ -54,7 +54,8 @@ export default function VSCodePage() {
         <h2>Language coverage</h2>
         <div className="vscode-language-rows">
           <div><span>JavaScript, JSX, TypeScript, TSX</span><strong>Hybrid · ESLint + AI</strong></div>
-          <div><span>Python, Java, C/C++, Go</span><strong>AI analysis</strong></div>
+          <div><span>Python</span><strong>Hybrid · Python syntax rules + AI</strong></div>
+          <div><span>Java, C/C++, Go</span><strong>AI analysis</strong></div>
         </div>
         <p>Up to 80,000 characters and 2,500 lines per review. For larger files, review a smaller selection.</p>
       </section>
