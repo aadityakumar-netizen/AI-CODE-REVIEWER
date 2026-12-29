@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 
 import { createReview, createGuestReview, getGuestAllowance } from '../services/reviewService';
@@ -29,6 +29,7 @@ function ReviewWorkspace({ guest }) {
   const [allowance, setAllowance] = useState(null);
   const [allowanceError, setAllowanceError] = useState(false);
   const [refreshingAllowance, setRefreshingAllowance] = useState(guest);
+  const resultsRef = useRef(null);
 
   async function refreshAllowance() {
     setRefreshingAllowance(true);
@@ -53,6 +54,15 @@ function ReviewWorkspace({ guest }) {
       .finally(() => { if (active) setRefreshingAllowance(false); });
     return () => { active = false; };
   }, [guest]);
+  useEffect(() => {
+    if (!review && status !== 'error') return;
+    if (!window.matchMedia('(max-width: 1079px)').matches) return;
+    // Results are below the editor on narrow screens. Move to the newly
+    // completed result or recoverable error, without remounting the editor.
+    resultsRef.current?.focus({ preventScroll: true });
+    resultsRef.current?.scrollIntoView({ block: 'start' });
+  }, [review, status]);
+
   const hasInput = Boolean(sourceCode.trim());
   const problem = hasInput && reviewInputError(sourceCode, language);
   const suggestion = problem?.suggestion;
@@ -125,88 +135,101 @@ function ReviewWorkspace({ guest }) {
       )}
       {githubFile && <div className="github-context">GitHub file: <strong>{githubFile}</strong></div>}
 
-      <form onSubmit={handleSubmit} className="review-form">
-        {/* Language */}
-        <label className="field">
-          <span className="field-label">Language</span>
-
-          <select
-            value={language}
-            onChange={(e) => updateDraft(e.target.value, sourceCode)}
-            disabled={status === 'loading'}
-            className="language-select"
-          >
-            {Object.entries(LANGUAGE_LABELS).map(([lang, label]) => (
-              <option key={lang} value={lang}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <div className="review-engine-note">
-          {['javascript', 'typescript'].includes(language)
-            ? 'Hybrid analysis · ESLint + AI'
-            : language === 'python'
-              ? 'Hybrid analysis · Python syntax rules + AI'
-              : 'AI analysis · Static rules currently available for JavaScript, TypeScript and Python'}
-        </div>
-        <CodeEditor
-          value={sourceCode}
-          language={language}
-          onChange={code => updateDraft(language, code)}
-          readOnly={status === 'loading'}
-          warning={Boolean(problem)}
-          issues={review?.issues}
-          issueTarget={issueTarget}
-        />
-
-        {guestTooLarge && (
-          <div className="language-warning" role="status">
-            Guest reviews support up to 6,000 characters and 180 lines. <Link to="/login">Sign in</Link> to review a larger file.
-          </div>
-        )}
-        {problem && (
-          <div className="language-warning">
-            <span id="language-warning" role="status">{problem.message}</span>
-            {suggestion && (
-              <button
-                type="button"
-                className="review-button"
-                onClick={() => updateDraft(suggestion, sourceCode)}
+      <div className="review-workspace">
+        <form onSubmit={handleSubmit} className="review-form" aria-label="Code review editor">
+          <div className="workspace-input-header">
+            <label className="field">
+              <span className="field-label">Language</span>
+              <select
+                value={language}
+                onChange={(e) => updateDraft(e.target.value, sourceCode)}
+                disabled={status === 'loading'}
+                className="language-select"
               >
-                Switch to {LANGUAGE_LABELS[suggestion]}
-              </button>
-            )}
+                {Object.entries(LANGUAGE_LABELS).map(([lang, label]) => (
+                  <option key={lang} value={lang}>{label}</option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="submit"
+              className={`review-button workspace-review-action ${review ? 'reviewed' : ''}`}
+              aria-describedby={problem ? 'language-warning' : undefined}
+              disabled={!canReview}
+            >
+              {status === 'loading' ? 'Reviewing…' : review ? '✓ Reviewed' : guest ? 'Review as Guest' : 'Review Code'}
+            </button>
+            <div className="review-engine-note">
+              {['javascript', 'typescript'].includes(language)
+                ? 'Hybrid analysis · ESLint + AI'
+                : language === 'python'
+                  ? 'Hybrid analysis · Python syntax rules + AI'
+                  : 'AI analysis · Static rules currently available for JavaScript, TypeScript and Python'}
+            </div>
           </div>
-        )}
+          {guestTooLarge && (
+            <div className="language-warning" role="status">
+              Guest reviews support up to 6,000 characters and 180 lines. <Link to="/login">Sign in</Link> to review a larger file.
+            </div>
+          )}
+          {problem && (
+            <div className="language-warning">
+              <span id="language-warning" role="status">{problem.message}</span>
+              {suggestion && (
+                <button type="button" className="review-button" onClick={() => updateDraft(suggestion, sourceCode)}>
+                  Switch to {LANGUAGE_LABELS[suggestion]}
+                </button>
+              )}
+            </div>
+          )}
+          <CodeEditor
+            value={sourceCode}
+            language={language}
+            onChange={code => updateDraft(language, code)}
+            readOnly={status === 'loading'}
+            warning={Boolean(problem)}
+            issues={review?.issues}
+            issueTarget={issueTarget}
+          />
+        </form>
 
-        <button
-          type="submit"
-          className={`review-button ${review ? 'reviewed' : ''}`}
-          aria-describedby={problem ? 'language-warning' : undefined}
-          disabled={!canReview}
-        >
-          {status === 'loading'
-            ? 'Reviewing...'
-            : review
-              ? '✓ Reviewed'
-              : guest ? 'Review as Guest' : 'Review Code'}
-        </button>
-      </form>
-
-      {/* Error message */}
-      {status === 'error' && (
-        <p className="error-message" role="alert">
-          Review failed: {error}
-        </p>
-      )}
-
-      {/* Review result */}
-      {review && <>
-        {guest && <p className="guest-result-note">This review is temporary. <Link to="/register">Create an account</Link> to save future reviews, access History and unlock on-demand suggested code.</p>}
-        <ReviewResult review={review} onJump={setIssueTarget} />
-      </>}
+        <section className="workspace-results" ref={resultsRef} tabIndex={-1} aria-label="Review results">
+          {review ? (
+            <>
+              <ReviewResult review={review} onJump={setIssueTarget} />
+              {guest && <p className="guest-result-note">This review is temporary. <Link to="/register">Create an account</Link> to save future reviews, access History and unlock on-demand suggested code.</p>}
+            </>
+          ) : (
+            <div className="workspace-result-placeholder">
+              <div className="workspace-result-heading">
+                <h2>Review results</h2>
+              </div>
+              {status === 'loading' ? (
+                <div className="workspace-state" role="status">
+                  <span className="workspace-spinner" aria-hidden="true" />
+                  <h3>Analyzing your code</h3>
+                  <p>Your results will appear here when the review is complete.</p>
+                </div>
+              ) : status === 'error' ? (
+                <div className="workspace-state workspace-error" role="alert">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5m0 4h.01" /></svg>
+                  <h3>Review failed</h3>
+                  <p>{error}</p>
+                  <p>Your code is still in the editor. Use the Review button to retry.</p>
+                </div>
+              ) : (
+                <div className="workspace-state">
+                  <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <rect x="9" y="5" width="30" height="38" rx="5" /><path d="M16 15h16m-16 8h12m-12 8h7" /><path d="m30 31 3 3 6-7" />
+                  </svg>
+                  <h3>No review yet</h3>
+                  <p>Submit your code to see actionable findings, a quality score, complexity estimates and suggested code.</p>
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+      </div>
     </div>
   );
 }

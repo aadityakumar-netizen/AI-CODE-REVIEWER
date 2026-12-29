@@ -4,6 +4,7 @@ import { generateSuggestedCode } from '../services/reviewService';
 import { hasIssueLine } from '../utils/issueLines';
 import { reviewInputError } from '../utils/languageMismatch';
 import { getReviewSources, filterReviewIssues } from '../utils/reviewSources';
+import { REVIEW_TABS, initialReviewTab, nextReviewTab } from '../utils/reviewTabs';
 import CodeEditor from './CodeEditor';
 import CodeComparison from './CodeComparison';
 import ComplexityAnalysis from './ComplexityAnalysis';
@@ -52,7 +53,7 @@ function getScoreLevel(score) {
   return 'very-poor';
 }
 
-function SuggestedCode({ review, suggestion, setSuggestion }) {
+function SuggestedCode({ review, suggestion, setSuggestion, onViewComplexity }) {
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState('');
   const [copyStatus, setCopyStatus] = React.useState('Copy code');
@@ -113,7 +114,7 @@ function SuggestedCode({ review, suggestion, setSuggestion }) {
             <p className="suggestion-note" role="status">
               Saved to this review in History.
               {suggestion.suggestedComplexity && (
-                <> <a className="complexity-link" href="#complexity">View complexity comparison</a></>
+                <> <button type="button" className="complexity-link result-text-button" onClick={onViewComplexity}>View complexity comparison</button></>
               )}
             </p>
           )}
@@ -143,13 +144,12 @@ function SuggestedCode({ review, suggestion, setSuggestion }) {
   );
 }
 
-function ReviewIssues({ review, onJump }) {
-  // History has no draft editor. Mount a read-only copy only when requested.
-  const [savedTarget, setSavedTarget] = React.useState(null);
+function ReviewIssues({ review, onJump, savedTarget }) {
   const [sourceFilter, setSourceFilter] = React.useState('all');
   const { staticCount, aiCount, hybrid } = getReviewSources(review);
-  const visibleIssues = filterReviewIssues(review.issues, sourceFilter);
-  const show = onJump ?? setSavedTarget;
+  const issues = review.issues || [];
+  const visibleIssues = filterReviewIssues(issues, sourceFilter);
+  const show = onJump;
   const lineCount = review.sourceCode?.split(/\r\n?|\n/).length ?? 0;
 
   function jump(issue, card) {
@@ -158,8 +158,9 @@ function ReviewIssues({ review, onJump }) {
       back() {
         show(null);
         requestAnimationFrame(() => {
+          if (!card.isConnected || card.closest('[hidden]')) return;
           card.focus({ preventScroll: true });
-          card.scrollIntoView({ block: 'center' });
+          card.scrollIntoView({ block: 'nearest' });
         });
       },
     });
@@ -170,8 +171,8 @@ function ReviewIssues({ review, onJump }) {
       <div className="findings-heading">
         <h2>Issues</h2>
         {hybrid && <div className="findings-filters" role="group" aria-label="Filter findings">
-          {[['all', 'All', review.issues.length], ['static', 'Static', staticCount], ['ai', 'AI', aiCount]].map(([key, label, count]) => (
-            <button key={key} type="button" aria-pressed={sourceFilter === key} onClick={() => setSourceFilter(key)}>
+          {[['all', 'All', issues.length], ['static', 'Static', staticCount], ['ai', 'AI', aiCount]].map(([key, label, count]) => (
+            <button key={key} type="button" aria-pressed={sourceFilter === key} onClick={() => { show(null); setSourceFilter(key); }}>
               {label} <span>{count}</span>
             </button>
           ))}
@@ -186,7 +187,12 @@ function ReviewIssues({ review, onJump }) {
           issueTarget={savedTarget}
         />
       )}
-      {visibleIssues.length === 0 && <p className="suggestion-note">No findings from this source.</p>}
+      {visibleIssues.length === 0 && (
+        <div className="findings-empty">
+          <strong>{issues.length ? 'No findings from this source' : 'No findings reported'}</strong>
+          <p>{issues.length ? 'Choose another filter to view the available findings.' : 'No issues were identified in this review. This is not a guarantee of correctness or security.'}</p>
+        </div>
+      )}
       {visibleIssues.map((issue, i) => {
         const linked = hasIssueLine(issue.line, lineCount);
         const Card = linked ? 'button' : 'div';
@@ -252,92 +258,117 @@ function ReviewResult({ review, onJump }) {
 
 function ReviewContent({ review, onJump }) {
   const [suggestion, setSuggestion] = React.useState(null);
+  const [activeTab, setActiveTab] = React.useState(() => initialReviewTab(review.issues));
+  const [savedTarget, setSavedTarget] = React.useState(null);
+  const id = React.useId();
+  const tabs = React.useRef({});
+  const issues = review.issues || [];
+  const highPriority = issues.filter(issue => issue.severity === 'critical' || issue.severity === 'high').length;
+  const { hybrid, meta } = getReviewSources(review);
+  const showIssue = onJump || setSavedTarget;
+
+  function selectTab(next, focus = false) {
+    if (next !== activeTab) {
+      if (activeTab === 'issues') showIssue(null);
+      setActiveTab(next);
+    }
+    if (focus) tabs.current[next]?.focus();
+  }
+
+  function handleTabKey(event) {
+    const next = nextReviewTab(activeTab, event.key);
+    if (!next) return;
+    event.preventDefault();
+    selectTab(next, true);
+  }
+
   return (
     <div className="review-result">
+      <div className="result-header">
+        <h2>Review results</h2>
+        {meta && <span className="result-engine">
+          {hybrid ? meta.status === 'partial' ? 'Partial hybrid review' : 'Hybrid review' : 'AI review'}
+        </span>}
+      </div>
 
-      <AnalysisOverview review={review} />
-
-      {/* Overall Score */}
-      <div className="score-overview">
-        <div className={`score-circle ${getScoreLevel(review.score)}`}>
-          <span className="score">{review.score}</span>
-          <span className="score-label">/ 100</span>
+      <div className="result-metrics">
+        <div className="result-metric">
+          <span className="result-metric-label">Overall score</span>
+          <div className={`result-score ${getScoreLevel(review.score)}`}>
+            <strong>{review.score}</strong><span>/100</span>
+          </div>
         </div>
-
-        <div className="score-overview-text">
-          <h2>Overall Score</h2>
-          <p>
-            Your code received a score of <strong>{review.score}/100</strong>.
-          </p>
+        <div className="result-metric">
+          <span className="result-metric-label">Findings</span>
+          <strong className="result-metric-value">{issues.length}</strong>
+          <span className={highPriority ? 'result-high-priority' : 'result-metric-detail'}>
+            {highPriority ? `${highPriority} high priority` : 'No high-priority findings'}
+          </span>
         </div>
       </div>
 
-      {/* Score Breakdown */}
-      {review.scoreBreakdown && (
-        <div className="score-breakdown">
-          <h2>Score Breakdown</h2>
+      <div className="result-tabs" role="tablist" aria-label="Review result sections" onKeyDown={handleTabKey}>
+        {REVIEW_TABS.map(({ id: tab, label }) => (
+          <button
+            key={tab}
+            ref={node => { tabs.current[tab] = node; }}
+            type="button"
+            role="tab"
+            id={`${id}-tab-${tab}`}
+            aria-selected={activeTab === tab}
+            aria-controls={`${id}-panel-${tab}`}
+            tabIndex={activeTab === tab ? 0 : -1}
+            onClick={() => selectTab(tab)}
+          >
+            {label}{tab === 'issues' && <span className="tab-count">{issues.length}</span>}
+          </button>
+        ))}
+      </div>
 
-          <div className="score-breakdown-list">
-            {SCORE_ITEMS.map(({ key, label, weight }) => {
-              const value = Number(review.scoreBreakdown[key]);
-
-              if (!Number.isFinite(value)) {
-                return null;
-              }
-
-              return (
-                <div className="score-item" key={key}>
-                  <div className="score-item-header">
-                    <span className="score-item-label">
-                      {label}
-                    </span>
-
-                    <span className="score-item-value">
-                      {value}/100
-                    </span>
-                  </div>
-
-                  <div className="score-bar">
-                    <div
-                      className={`score-bar-fill ${getScoreLevel(value)}`}
-                      style={{ width: `${value}%` }}
-                    />
-                  </div>
-
-                  <span className="score-weight">
-                    Weight: {weight}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
+      <div className="result-panels">
+        <div role="tabpanel" className="result-panel" id={`${id}-panel-overview`} aria-labelledby={`${id}-tab-overview`} hidden={activeTab !== 'overview'} tabIndex={0}>
+          <AnalysisOverview review={review} />
+          <div className="result-summary"><h2>AI summary</h2><p>{review.summary}</p></div>
+          {review.scoreBreakdown && (
+            <div className="score-breakdown">
+              <h2>Score breakdown</h2>
+              <div className="score-breakdown-list">
+                {SCORE_ITEMS.map(({ key, label, weight }) => {
+                  const value = Number(review.scoreBreakdown[key]);
+                  if (!Number.isFinite(value)) return null;
+                  return (
+                    <div className="score-item" key={key}>
+                      <div className="score-item-header">
+                        <span className="score-item-label">{label}</span>
+                        <span className="score-item-value">{value}/100</span>
+                      </div>
+                      <div className="score-bar">
+                        <div className={`score-bar-fill ${getScoreLevel(value)}`} style={{ width: `${value}%` }} />
+                      </div>
+                      <span className="score-weight">Weight: {weight}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          {review.strengths?.length > 0 && (
+            <div className="strengths">
+              <h2>Strengths</h2>
+              <ul>{review.strengths.map((strength, i) => <li key={i}>{strength}</li>)}</ul>
+            </div>
+          )}
         </div>
-      )}
-
-      {/* Summary */}
-      <div className="result-summary"><div><span>AI Summary</span><p>{review.summary}</p></div><div className="issue-count">{review.issues?.length || 0}<small>issues</small></div></div>
-
-      <ComplexityAnalysis review={review} suggestion={suggestion || review} />
-
-      {/* Issues */}
-      {review.issues?.length > 0 && (
-        <ReviewIssues key={`issues-${review._id}`} review={review} onJump={onJump} />
-      )}
-
-      {/* Strengths */}
-      {review.strengths?.length > 0 && (
-        <div className="strengths">
-          <h2>Strengths</h2>
-
-          <ul>
-            {review.strengths.map((strength, i) => (
-              <li key={i}>{strength}</li>
-            ))}
-          </ul>
+        <div role="tabpanel" className="result-panel" id={`${id}-panel-issues`} aria-labelledby={`${id}-tab-issues`} hidden={activeTab !== 'issues'} tabIndex={0}>
+          <ReviewIssues review={review} onJump={showIssue} savedTarget={savedTarget} />
         </div>
-      )}
-
-      <SuggestedCode review={review} suggestion={suggestion} setSuggestion={setSuggestion} />
+        <div role="tabpanel" className="result-panel" id={`${id}-panel-complexity`} aria-labelledby={`${id}-tab-complexity`} hidden={activeTab !== 'complexity'} tabIndex={0}>
+          <ComplexityAnalysis review={review} suggestion={suggestion || review} />
+        </div>
+        <div role="tabpanel" className="result-panel" id={`${id}-panel-suggested`} aria-labelledby={`${id}-tab-suggested`} hidden={activeTab !== 'suggested'} tabIndex={0}>
+          <SuggestedCode review={review} suggestion={suggestion} setSuggestion={setSuggestion} onViewComplexity={() => selectTab('complexity', true)} />
+        </div>
+      </div>
     </div>
   );
 }

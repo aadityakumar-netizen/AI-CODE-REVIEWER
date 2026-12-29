@@ -184,7 +184,7 @@ function CodeEditor({ value, language, onChange, readOnly, warning, issues, issu
       readOnly,
       lineNumbersMinChars: numberWidth,
       wordWrap: wrap ? 'on' : 'off',
-      ariaLabel: `${title}, ${LANGUAGE_LABELS[language]}${warning ? '. Check the language warning below.' : ''}`,
+      ariaLabel: `${title}, ${LANGUAGE_LABELS[language]}${warning ? '. Check the language warning.' : ''}`,
     });
   }, [monaco, language, readOnly, wrap, warning, title, numberWidth]);
 
@@ -220,7 +220,8 @@ function CodeEditor({ value, language, onChange, readOnly, warning, issues, issu
     }
     // A long suggestion can make the panel taller than a landscape phone.
     const destination = panel.current.offsetHeight > window.innerHeight ? host.current : panel.current;
-    destination.scrollIntoView({ block: 'center' });
+    const besideResults = panel.current.closest('.review-workspace') && window.matchMedia('(min-width: 1080px)').matches;
+    destination.scrollIntoView({ block: besideResults ? 'nearest' : 'center' });
   }, [issueTarget, monaco]);
 
   function find() {
