@@ -11,6 +11,10 @@ export function getReviews() {
   return request('/reviews');
 }
 
+export function getReviewAnalytics(filters, signal) {
+  return request('/reviews/analytics?' + new URLSearchParams(filters).toString(), { cache: 'no-store', signal });
+}
+
 export function getReviewById(id) {
   return request(`/reviews/${id}`);
 }

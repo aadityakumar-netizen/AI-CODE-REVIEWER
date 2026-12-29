@@ -168,4 +168,7 @@ const reviewSchema = new mongoose.Schema(
   }
 );
 
+// Support account-scoped, newest-first analytics without loading full reviews.
+reviewSchema.index({ user: 1, createdAt: -1, _id: -1 });
+
 module.exports = mongoose.model('Review', reviewSchema);
