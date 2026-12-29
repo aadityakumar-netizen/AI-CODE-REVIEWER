@@ -139,6 +139,18 @@ The workflow runs trusted base-branch code and uses GitHub's built-in short-live
 
 Run the workflow tests with `python3 tests/pr_workflow_test.py`. They simulate GitHub and review API responses, including inline anchors, fallback summaries and stale PR guards.
 
+### VS Code extension
+
+The official project extension lets developers review an active source file or selected block without leaving VS Code. Download the manually installable VSIX from the [live VS Code page](https://ai-code-reviewer-beta-five.vercel.app/vscode).
+
+- Sign in with the existing AI Code Reviewer account; the session is stored in VS Code SecretStorage.
+- Use **AI Code Reviewer: Review Selection** or **AI Code Reviewer: Review Current File** from the Command Palette or the editor context menu.
+- Findings are linked to the original editor positions in Problems and the AI Code Reviewer Output panel, with hybrid/static provenance where supported.
+- View available suggested code in a separate read-only editor. No source files are changed or executed.
+- Reviews require explicit upload consent and are saved in account History. JavaScript/JSX and TypeScript/TSX receive hybrid analysis; Python, Java, C/C++ and Go use AI only. The client caps each submission at 80,000 characters and 2,500 lines.
+
+Install by choosing **Extensions → … → Install from VSIX…**. Requires VS Code 1.96 or later. The extension is not published on the Marketplace. The source is in [extension/](extension/); run `npm test` there to run mocked editor-host and API tests, and `npm run package` to build the distributable with VSCE. CI checks that the released VSIX matches its source.
+
 ### Dashboard and Review History
 
 - Persistent code review history.
@@ -867,7 +879,7 @@ Potential improvements planned for future development:
 - Customisable code quality rules.
 - Historical code quality trends.
 - Expanded automated testing recommendations.
-- IDE and VS Code extension integration.
+- Broader IDE integrations and VS Code Marketplace publication.
 
 These features represent potential future improvements
 and are not necessarily implemented in the current version.

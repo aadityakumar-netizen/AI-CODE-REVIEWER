@@ -9,6 +9,7 @@ import ReviewPage from './pages/ReviewPage';
 import HistoryPage from './pages/HistoryPage';
 import DashboardPage from './pages/DashboardPage';
 import GitHubPage from './pages/GitHubPage';
+import VSCodePage from './pages/VSCodePage';
 
 function App() {
   return (
@@ -20,6 +21,7 @@ function App() {
           <Route path="/register" element={<RegisterPage />} />
 
           <Route path="/" element={<ReviewPage />} />
+          <Route path="/vscode" element={<VSCodePage />} />
 
           {/* Protected routes */}
           <Route element={<ProtectedRoute />}>

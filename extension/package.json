@@ -1,0 +1,46 @@
+{
+  "name": "ai-code-reviewer",
+  "displayName": "AI Code Reviewer",
+  "description": "Review selected code or the current file with hybrid static analysis and AI-powered feedback.",
+  "version": "0.1.0",
+  "publisher": "aadityakumar-netizen",
+  "engines": { "vscode": "^1.96.0" },
+  "categories": ["Linters", "Other"],
+  "keywords": ["code review", "AI", "ESLint", "static analysis"],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/aadityakumar-netizen/AI-CODE-REVIEWER.git",
+    "directory": "extension"
+  },
+  "homepage": "https://ai-code-reviewer-beta-five.vercel.app/vscode",
+  "bugs": { "url": "https://github.com/aadityakumar-netizen/AI-CODE-REVIEWER/issues" },
+  "main": "./src/extension.js",
+  "extensionKind": ["ui"],
+  "capabilities": {
+    "untrustedWorkspaces": { "supported": false, "description": "Code review sends source to a remote AI service only after you explicitly confirm." },
+    "virtualWorkspaces": { "supported": false }
+  },
+  "activationEvents": [],
+  "contributes": {
+    "commands": [
+      { "command": "aiCodeReviewer.signIn", "title": "Sign In", "category": "AI Code Reviewer" },
+      { "command": "aiCodeReviewer.signOut", "title": "Sign Out", "category": "AI Code Reviewer" },
+      { "command": "aiCodeReviewer.reviewSelection", "title": "Review Selection", "category": "AI Code Reviewer" },
+      { "command": "aiCodeReviewer.reviewFile", "title": "Review Current File", "category": "AI Code Reviewer" },
+      { "command": "aiCodeReviewer.showReview", "title": "Show Last Review", "category": "AI Code Reviewer" },
+      { "command": "aiCodeReviewer.showSuggestion", "title": "Open Suggested Code", "category": "AI Code Reviewer" },
+      { "command": "aiCodeReviewer.clearFindings", "title": "Clear Findings", "category": "AI Code Reviewer" },
+      { "command": "aiCodeReviewer.openWebsite", "title": "Open Website", "category": "AI Code Reviewer" }
+    ],
+    "menus": {
+      "editor/context": [
+        { "command": "aiCodeReviewer.reviewSelection", "when": "editorTextFocus && editorHasSelection", "group": "aiCodeReviewer@1" },
+        { "command": "aiCodeReviewer.reviewFile", "when": "editorTextFocus", "group": "aiCodeReviewer@2" }
+      ]
+    }
+  },
+  "scripts": {
+    "test": "node --test",
+    "package": "npx --yes --package=@vscode/vsce@4.1.1 -- vsce package --no-dependencies --out ../client/public/ai-code-reviewer-0.1.0.vsix"
+  }
+}

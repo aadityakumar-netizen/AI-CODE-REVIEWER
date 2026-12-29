@@ -1,0 +1,37 @@
+.vscode-page { display: grid; gap: 20px; padding: 12px 0 28px; }
+.vscode-hero { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 28px; padding: 32px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface); }
+.vscode-page h1 { margin: 0; font-size: clamp(26px, 3.5vw, 34px); letter-spacing: -.02em; }
+.vscode-page h2 { margin: 0 0 10px; font-size: 20px; }
+.vscode-page p { color: var(--color-text-muted); font-size: 14px; line-height: 1.65; margin: 7px 0; }
+.vscode-hero > div:first-child > p { max-width: 520px; }
+.vscode-download { display: inline-flex; align-items: center; justify-content: center; gap: 9px; padding: 13px 17px; border-radius: 7px; background: var(--color-accent); color: var(--color-accent-text); font-weight: 700; font-size: 14px; text-decoration: none; margin: 16px 0 5px; }
+.vscode-download:hover { filter: brightness(1.06); color: var(--color-accent-text); }
+.vscode-page .vscode-meta { font-size: 12px; margin-top: 10px; }
+.vscode-product { display: flex; align-items: center; gap: 16px; border: 1px solid var(--color-border); padding: 18px; border-radius: 10px; background: var(--color-surface-raised); }
+.vscode-product strong { font-size: 16px; }
+.vscode-product p { margin: 4px 0 0; font-size: 12px; }
+.vscode-columns { display: grid; grid-template-columns: 1.12fr 1fr; gap: 20px; align-items: start; }
+.vscode-panel { border: 1px solid var(--color-border); border-radius: 10px; padding: 24px; background: var(--color-surface); }
+.vscode-steps { padding-inline-start: 21px; margin: 15px 0; }
+.vscode-steps li { padding-inline-start: 6px; margin-bottom: 19px; }
+.vscode-steps li::marker { color: var(--color-accent); font-weight: 700; }
+.vscode-steps li > strong { font-size: 14px; }
+.vscode-page code, .vscode-page kbd { font-family: var(--font-mono); background: var(--color-surface-raised); border: 1px solid var(--color-border); border-radius: 4px; color: var(--color-text); font-size: 12px; overflow-wrap: anywhere; padding: 2px 4px; }
+.vscode-account { padding: 12px; background: var(--color-surface-raised); border-radius: 7px; font-size: 13px; }
+.vscode-account a { color: var(--color-accent); text-decoration: underline; }
+.vscode-commands { margin: 16px 0 0; }
+.vscode-commands > div { padding: 12px 0; border-top: 1px solid var(--color-border); }
+.vscode-commands > div:last-child { padding-bottom: 0; }
+.vscode-commands dt { font-size: 14px; font-weight: 650; }
+.vscode-commands dd { margin: 4px 0 0; color: var(--color-text-muted); font-size: 13px; line-height: 1.5; }
+.vscode-language-rows > div { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--color-border); font-size: 14px; }
+.vscode-language-rows strong { font-size: 13px; color: var(--color-accent); text-align: right; }
+@media (max-width: 720px) {
+  .vscode-hero, .vscode-columns { grid-template-columns: 1fr; gap: 16px; }
+  .vscode-product { width: fit-content; }
+  .vscode-hero, .vscode-panel { padding: 20px; }
+}
+@media (max-width: 420px) {
+  .vscode-language-rows > div { flex-direction: column; align-items: start; gap: 5px; }
+  .vscode-download { width: 100%; }
+}

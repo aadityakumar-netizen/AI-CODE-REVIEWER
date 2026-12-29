@@ -28,6 +28,13 @@ jobs:
           cmp client/public/ai-code-review.yml .github/workflows/ai-code-review.yml
           python3 tests/pr_workflow_test.py
 
+      - name: Test VS Code extension
+        working-directory: extension
+        run: npm test
+
+      - name: Verify VSIX distribution matches source
+        run: python3 tests/verify_vsix.py
+
       - name: Install server dependencies
         working-directory: server
         run: npm ci
