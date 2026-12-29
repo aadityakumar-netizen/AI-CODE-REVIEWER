@@ -151,14 +151,19 @@ The official project extension lets developers review an active source file or s
 
 Install by choosing **Extensions → … → Install from VSIX…**. Requires VS Code 1.96 or later. The extension is not published on the Marketplace. The source is in [extension/](extension/); run `npm test` there to run mocked editor-host and API tests, and `npm run package` to build the distributable with VSCE. CI checks that the released VSIX matches its source.
 
-### Dashboard and Review History
+### Developer Improvement Analytics and Review History
 
-- Persistent code review history.
-- Average and highest review scores.
-- Recurring issue categories.
-- Access previously generated reviews.
-- Generate missing suggested code from saved reviews.
-- Delete unwanted reviews.
+The private dashboard aggregates saved website and VS Code reviews without making additional AI requests.
+
+- Filter by UTC date range, programming language and scoring method (hybrid, AI-only or earlier scoring).
+- Review counts, mean and best scores, findings per review, severity and finding provenance, and average quality-category scores.
+- Observe daily, weekly or monthly score trends; only periods containing scored reviews are shown.
+- Identify recurring issue categories by the number of **distinct reviews** affected. Repeated flags in one review do not inflate recurrence. Specific recurring static rules are derived from known ESLint rule IDs, not free-form AI titles.
+- Get targeted learning priorities from stored finding categories or verified static-rule IDs, with the supporting review and finding counts.
+- Compare recent and previous scores separately by language and scoring method, using non-overlapping windows of three to five scored reviews each. Scores are review observations, not a direct measure of developer skill.
+- Access, generate missing suggestions for and delete saved reviews in History.
+
+Analytics are computed from metadata for the latest 1,000 matching saved reviews, with an explicit warning if older records are excluded. The authenticated endpoint selects only scores, dates, languages and structured issue metadata; it does not return source code or raw model explanations. Guest and automated pull request results are not persisted in History and are therefore excluded. Existing review records and scoring are not modified.
 
 ### Hybrid static analysis + AI
 
@@ -603,6 +608,7 @@ Authorization: Bearer <token>
 | POST | `/api/guest-reviews` | Create a transient guest review | No |
 | POST | `/api/reviews` | Create and save an AI review | Yes |
 | GET | `/api/reviews` | Retrieve review history | Yes |
+| GET | `/api/reviews/analytics` | Private aggregated developer analytics; optional `range` (7, 30, 90, all), `language`, `mode` filters | Yes |
 | GET | `/api/reviews/:id` | Retrieve a specific review | Yes |
 | POST | `/api/reviews/:id/suggested-code` | Generate suggested code | Yes |
 | DELETE | `/api/reviews/:id` | Delete a review | Yes |

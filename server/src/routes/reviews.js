@@ -2,6 +2,7 @@ const express = require('express');
 
 const protect = require('../middleware/auth');
 const validateReview = require('../middleware/validateReview');
+const { getAnalytics } = require('../controllers/analyticsController');
 const { reviewCreationLimiter } = require('../middleware/rateLimiters');
 
 const {
@@ -25,6 +26,7 @@ router.post(
 );
 
 router.get('/', getReviews);
+router.get('/analytics', getAnalytics);
 
 router.post('/:id/suggested-code', reviewCreationLimiter, suggestCode);
 
