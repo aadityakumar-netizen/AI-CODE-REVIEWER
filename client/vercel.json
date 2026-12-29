@@ -1,5 +1,9 @@
 {
   "rewrites": [
+    { "source": "/login", "destination": "/index.html" },
+    { "source": "/register", "destination": "/index.html" },
+    { "source": "/dashboard", "destination": "/index.html" },
+    { "source": "/github", "destination": "/index.html" },
     { "source": "/history", "destination": "/index.html" }
   ]
 }

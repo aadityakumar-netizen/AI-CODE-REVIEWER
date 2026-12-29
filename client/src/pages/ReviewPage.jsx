@@ -102,25 +102,24 @@ function ReviewWorkspace({ guest }) {
       </p>
       {guest && (
         <section className="guest-notice" aria-label="Guest review allowance">
-          <div>
-            <strong>Try a review without signing up</strong>
-            <div className="guest-meta" role="status">
-              {refreshingAllowance ? 'Checking free review allowance…' :
-                allowanceError ? 'Could not check your allowance.' :
-                !allowance?.available ? (allowance?.reason === 'network'
-                  ? 'Your network has used today’s guest allowance.'
-                  : 'Guest reviews are temporarily unavailable or today’s site-wide budget is used.') :
-                `${allowance.remaining} of ${allowance.limit} free reviews available today${allowance.remaining < allowance.limit ? ' (or until the site-wide budget runs out)' : ''}.`}
+          <div className="guest-info">
+            <div className="guest-status-line">
+              <strong className="guest-mode">Guest mode</strong>
+              <span className="guest-meta" role="status">
+                {refreshingAllowance ? 'Checking allowance…' :
+                  allowanceError ? 'Unable to check remaining reviews.' :
+                  !allowance?.available ? (allowance?.reason === 'network'
+                    ? 'Daily free reviews used · resets at 00:00 UTC'
+                    : 'Guest reviews temporarily unavailable') :
+                  `${allowance.remaining} of ${allowance.limit} free reviews remaining today`}
+              </span>
             </div>
-            <div className="guest-meta">Up to 6,000 characters and 180 lines. Each AI attempt counts; the limit resets daily at 00:00 UTC.</div>
-            <div className="guest-meta">Guest reviews are not saved to History. Code is sent to the configured AI provider; do not submit secrets.</div>
+            <p className="guest-meta">Up to 6,000 characters and 180 lines. Reviews aren’t saved; code goes to the AI provider. Avoid secrets.</p>
           </div>
           <div className="guest-actions">
-            <Link className="auth-nav-button" to="/register">Create free account</Link>
-            <Link className="guest-login" to="/login">Sign in</Link>
-            {allowanceError && <button className="guest-refresh" type="button" onClick={refreshAllowance}>Try again</button>}
-            {!refreshingAllowance && allowance && !allowance.available &&
-              <button className="guest-refresh" type="button" onClick={refreshAllowance}>Check allowance</button>}
+            {allowanceError || (!refreshingAllowance && allowance && !allowance.available) ?
+              <button className="guest-refresh" type="button" onClick={refreshAllowance}>Check allowance</button> : null}
+            <Link className="guest-login" to="/register">Create account for more reviews</Link>
           </div>
         </section>
       )}
@@ -185,7 +184,7 @@ function ReviewWorkspace({ guest }) {
             ? 'Reviewing...'
             : review
               ? '✓ Reviewed'
-              : 'Review Code'}
+              : guest ? 'Review as Guest' : 'Review Code'}
         </button>
       </form>
 

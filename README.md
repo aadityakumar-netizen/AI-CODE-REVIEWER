@@ -509,6 +509,7 @@ OLLAMA_MODEL=codellama
 | `PORT` | Backend API port | `5000` |
 | `NODE_ENV` | Application environment | `development` |
 | `CORS_ORIGIN` | Allowed frontend origin (production) | `http://localhost:5173` |
+| `CORS_PREVIEW_ORIGINS` | Optional comma-separated exact trusted preview origins | Empty |
 | `MONGODB_URI` | MongoDB connection string | Required |
 | `JWT_SECRET` | Long, random JWT signing secret | Required |
 | `JWT_EXPIRES_IN` | Authentication token lifetime | `7d` |
@@ -794,7 +795,11 @@ inside `server/review-input`. Therefore, the deployment
 build requires access to the complete repository.
 
 Configure the hosting platform to support client-side
-routing by serving `index.html` for application routes.
+routing by serving `index.html` for application routes. The committed Vercel
+rewrites cover login, registration, dashboard, GitHub and history. The API
+allows the live frontend and exact trusted preview origins, not arbitrary
+Vercel websites. A preview using the production API will only have new
+endpoints after the backend production deployment.
 
 For cloud deployments, Gemini is recommended unless the
 backend has access to a running Ollama instance.

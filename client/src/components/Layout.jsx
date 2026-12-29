@@ -25,7 +25,7 @@ function Layout({ children }) {
     }
 
     check();
-    const interval = setInterval(check, 5000);
+    const interval = setInterval(check, 30000);
 
     return () => {
       mounted = false;
@@ -35,7 +35,7 @@ function Layout({ children }) {
 
   function handleLogout() {
     logout();
-    navigate('/login', { replace: true });
+    navigate('/', { replace: true });
   }
 
   return (
