@@ -123,6 +123,7 @@ function RegisterPage() {
           Already have an account?{' '}
           <Link to="/login">Sign in</Link>
         </p>
+        <p className="auth-switch"><Link to="/">Try a guest review</Link></p>
       </div>
     </div>
   );

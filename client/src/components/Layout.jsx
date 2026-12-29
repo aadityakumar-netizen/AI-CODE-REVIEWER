@@ -123,7 +123,10 @@ function Layout({ children }) {
                 </div>
               </>
             ) : (
-              <nav className="auth-nav">
+              <nav className="auth-nav" aria-label="Guest navigation">
+                <Link to="/" className="auth-nav-link">
+                  Review
+                </Link>
                 <Link to="/login" className="auth-nav-link">
                   Login
                 </Link>

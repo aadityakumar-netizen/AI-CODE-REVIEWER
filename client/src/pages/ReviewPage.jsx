@@ -1,7 +1,8 @@
-import { useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 
-import { createReview } from '../services/reviewService';
+import { createReview, createGuestReview, getGuestAllowance } from '../services/reviewService';
+import { useAuth } from '../context/AuthContext';
 import { LANGUAGE_LABELS, reviewInputError } from '../utils/languageMismatch';
 
 import CodeEditor from '../components/CodeEditor';
@@ -10,6 +11,13 @@ import ReviewResult from '../components/ReviewResult';
 import './ReviewPage.css';
 
 function ReviewPage() {
+  const { user, authLoading } = useAuth();
+  if (authLoading) return <div className="auth-loading">Checking your session...</div>;
+  // Switching between guest and account always resets this editor/result.
+  return <ReviewWorkspace key={user?.id || 'guest'} guest={!user} />;
+}
+
+function ReviewWorkspace({ guest }) {
   const location = useLocation();
   const githubFile = location.state?.githubFile || '';
   const [language, setLanguage] = useState(location.state?.language || 'javascript');
@@ -18,10 +26,40 @@ function ReviewPage() {
   const [error, setError] = useState('');
   const [review, setReview] = useState(null);
   const [issueTarget, setIssueTarget] = useState(null);
+  const [allowance, setAllowance] = useState(null);
+  const [allowanceError, setAllowanceError] = useState(false);
+  const [refreshingAllowance, setRefreshingAllowance] = useState(guest);
+
+  async function refreshAllowance() {
+    setRefreshingAllowance(true);
+    setAllowanceError(false);
+    try {
+      const { data } = await getGuestAllowance();
+      setAllowance(data);
+    } catch {
+      setAllowance(null);
+      setAllowanceError(true);
+    } finally {
+      setRefreshingAllowance(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!guest) return;
+    let active = true;
+    getGuestAllowance()
+      .then(({ data }) => { if (active) setAllowance(data); })
+      .catch(() => { if (active) setAllowanceError(true); })
+      .finally(() => { if (active) setRefreshingAllowance(false); });
+    return () => { active = false; };
+  }, [guest]);
   const hasInput = Boolean(sourceCode.trim());
   const problem = hasInput && reviewInputError(sourceCode, language);
   const suggestion = problem?.suggestion;
-  const canReview = hasInput && !problem && status !== 'loading' && !review;
+  const guestTooLarge = guest && allowance && (sourceCode.length > allowance.maxCharacters ||
+    sourceCode.split(/\r\n?|\n/).length > allowance.maxLines);
+  const canReview = hasInput && !problem && !guestTooLarge && status !== 'loading' && !review &&
+    (!guest || (allowance?.available && !refreshingAllowance));
 
   function updateDraft(nextLanguage, nextCode) {
     setLanguage(nextLanguage);
@@ -40,7 +78,7 @@ function ReviewPage() {
     setReview(null);
 
     try {
-      const res = await createReview({
+      const res = await (guest ? createGuestReview : createReview)({
         language,
         sourceCode,
       });
@@ -50,6 +88,8 @@ function ReviewPage() {
     } catch (err) {
       setError(err.message);
       setStatus('error');
+    } finally {
+      if (guest) await refreshAllowance();
     }
   }
 
@@ -60,6 +100,30 @@ function ReviewPage() {
       <p className="page-subtitle">
         Choose the language, paste a snippet, and get a structured review.
       </p>
+      {guest && (
+        <section className="guest-notice" aria-label="Guest review allowance">
+          <div>
+            <strong>Try a review without signing up</strong>
+            <div className="guest-meta" role="status">
+              {refreshingAllowance ? 'Checking free review allowance…' :
+                allowanceError ? 'Could not check your allowance.' :
+                !allowance?.available ? (allowance?.reason === 'network'
+                  ? 'Your network has used today’s guest allowance.'
+                  : 'Guest reviews are temporarily unavailable or today’s site-wide budget is used.') :
+                `${allowance.remaining} of ${allowance.limit} free reviews available today${allowance.remaining < allowance.limit ? ' (or until the site-wide budget runs out)' : ''}.`}
+            </div>
+            <div className="guest-meta">Up to 6,000 characters and 180 lines. Each AI attempt counts; the limit resets daily at 00:00 UTC.</div>
+            <div className="guest-meta">Guest reviews are not saved to History. Code is sent to the configured AI provider; do not submit secrets.</div>
+          </div>
+          <div className="guest-actions">
+            <Link className="auth-nav-button" to="/register">Create free account</Link>
+            <Link className="guest-login" to="/login">Sign in</Link>
+            {allowanceError && <button className="guest-refresh" type="button" onClick={refreshAllowance}>Try again</button>}
+            {!refreshingAllowance && allowance && !allowance.available &&
+              <button className="guest-refresh" type="button" onClick={refreshAllowance}>Check allowance</button>}
+          </div>
+        </section>
+      )}
       {githubFile && <div className="github-context">GitHub file: <strong>{githubFile}</strong></div>}
 
       <form onSubmit={handleSubmit} className="review-form">
@@ -91,6 +155,11 @@ function ReviewPage() {
           issueTarget={issueTarget}
         />
 
+        {guestTooLarge && (
+          <div className="language-warning" role="status">
+            Guest reviews support up to 6,000 characters and 180 lines. <Link to="/login">Sign in</Link> to review a larger file.
+          </div>
+        )}
         {problem && (
           <div className="language-warning">
             <span id="language-warning" role="status">{problem.message}</span>
@@ -128,7 +197,10 @@ function ReviewPage() {
       )}
 
       {/* Review result */}
-      {review && <ReviewResult review={review} onJump={setIssueTarget} />}
+      {review && <>
+        {guest && <p className="guest-result-note">This review is temporary. <Link to="/register">Create an account</Link> to save future reviews, access History and unlock on-demand suggested code.</p>}
+        <ReviewResult review={review} onJump={setIssueTarget} />
+      </>}
     </div>
   );
 }

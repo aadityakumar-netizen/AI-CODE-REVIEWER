@@ -24,3 +24,15 @@ export function deleteReview(id) {
 export function generateSuggestedCode(id) {
   return request(`/reviews/${encodeURIComponent(id)}/suggested-code`, { method: 'POST' });
 }
+
+export function getGuestAllowance() {
+  return request('/guest-reviews/allowance', { cache: 'no-store' });
+}
+
+export function createGuestReview(data) {
+  return request('/guest-reviews', {
+    method: 'POST',
+    body: JSON.stringify(data),
+    cache: 'no-store',
+  });
+}

@@ -135,6 +135,13 @@ code editing experience.
 - Generate missing suggested code from saved reviews.
 - Delete unwanted reviews.
 
+### Instant guest review
+
+- Try the main editor and receive structured feedback without an account.
+- Up to three AI review attempts per network per UTC day (up to 6,000 characters and 180 lines per submission).
+- MongoDB-backed atomic guest counters and a configurable, site-wide daily budget; no guest source code or review results are persisted by the application.
+- Existing suggested code can be viewed; history, GitHub imports and additional suggested-code generation require an account.
+
 ### Authentication
 
 - User registration and login.
@@ -247,8 +254,8 @@ flowchart TD
 6. The scoring engine calculates the overall quality score.
 7. Issues and complexity estimates are displayed.
 8. Improved code is generated when applicable.
-9. The review is stored in MongoDB.
-10. The developer can revisit the review from their history.
+9. For signed-in users, the review is stored in MongoDB. Guest results are transient.
+10. Signed-in developers can revisit their saved reviews from History.
 
 Submitted source code is analysed but never executed by the
 application.
@@ -505,6 +512,7 @@ OLLAMA_MODEL=codellama
 | `MONGODB_URI` | MongoDB connection string | Required |
 | `JWT_SECRET` | Long, random JWT signing secret | Required |
 | `JWT_EXPIRES_IN` | Authentication token lifetime | `7d` |
+| `GUEST_DAILY_BUDGET` | Maximum guest AI attempts across the site per UTC day (0 disables guest review) | `30` |
 | `AI_PROVIDER` | Active AI provider | `ollama` |
 | `GEMINI_API_KEY` | Gemini authentication key | Required for Gemini |
 | `GEMINI_MODEL` | Gemini model | `gemini-2.5-flash` |
@@ -554,7 +562,9 @@ Authorization: Bearer <token>
 
 | Method | Endpoint | Description | Auth |
 |---|---|---|---|
-| POST | `/api/reviews` | Create an AI review | Yes |
+| GET | `/api/guest-reviews/allowance` | Read guest allowance for the current network | No |
+| POST | `/api/guest-reviews` | Create a transient guest review | No |
+| POST | `/api/reviews` | Create and save an AI review | Yes |
 | GET | `/api/reviews` | Retrieve review history | Yes |
 | GET | `/api/reviews/:id` | Retrieve a specific review | Yes |
 | POST | `/api/reviews/:id/suggested-code` | Generate suggested code | Yes |
@@ -598,9 +608,17 @@ estimates and suggested improvements when available.
 | General API requests | 300 per 15 minutes |
 | Review creation and suggested-code endpoint requests (shared limit) | 20 per 15 minutes |
 | JSON request body | 1 MiB |
+| Guest AI attempts per network | 3 per UTC day |
+| Guest AI attempts across all networks | 30 per UTC day by default (configurable) |
+| Guest source code | 6,000 characters and 180 lines |
 
 These limits apply to incoming API requests; one review request can
 make more than one model call when a retry or recovery is needed.
+Guest submissions use at most one model call; valid attempts count even if
+the model fails. Invalid or oversized input does not consume the allowance.
+Guest quotas reset at 00:00 UTC; networks sharing a public address share
+the allowance. Rotating IP addresses can evade the per-network limit but
+cannot exceed the global guest budget.
 
 ### Manual API Testing
 
@@ -712,8 +730,17 @@ Security measures implemented in the application include:
 
 Submitted source code is never executed by the application.
 
-Submitted source code and review results are stored in MongoDB.
-When using Gemini, submitted source code is sent to the cloud AI
+Signed-in source code and review results are stored in MongoDB.
+Guest reviews are returned directly to the browser and are not stored by
+the application. MongoDB stores only a date-scoped HMAC of the network
+identifier, a count, expiry timestamp and global daily counters. Expired
+counters are cleaned up by a MongoDB TTL index. Guest requests fail closed
+if quota storage or network identity is unavailable.
+On Vercel the service relies on the platform-provided
+`x-vercel-forwarded-for` header when `VERCEL=1`; conventional Node hosting
+uses the socket IP and ignores forwarded headers. For another reverse
+proxy, configure a verified trusted network identity before enabling guests.
+When using Gemini, submitted source code (including guest code) is sent to the cloud AI
 provider for analysis. Avoid submitting confidential code, credentials
 or secrets without appropriate authorisation.
 
@@ -771,6 +798,14 @@ routing by serving `index.html` for application routes.
 
 For cloud deployments, Gemini is recommended unless the
 backend has access to a running Ollama instance.
+
+Guest review uses the existing MongoDB database and requires no additional
+service. Confirm the database user can create the guest quota collection
+and TTL index, and the Vercel system environment variable `VERCEL=1` is
+available. Choose `GUEST_DAILY_BUDGET` according to the actual provider
+quota and budget; set it to 0 to disable the feature. After deployment,
+verify the guest allowance endpoint, one guest review, and existing account
+login/history. Do not exhaust real production quotas just to test limits.
 
 ---
 
