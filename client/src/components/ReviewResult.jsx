@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { generateSuggestedCode } from '../services/reviewService';
 import { hasIssueLine } from '../utils/issueLines';
 import { reviewInputError } from '../utils/languageMismatch';
+import { getReviewSources, filterReviewIssues } from '../utils/reviewSources';
 import CodeEditor from './CodeEditor';
 import CodeComparison from './CodeComparison';
 import ComplexityAnalysis from './ComplexityAnalysis';
@@ -145,6 +146,9 @@ function SuggestedCode({ review, suggestion, setSuggestion }) {
 function ReviewIssues({ review, onJump }) {
   // History has no draft editor. Mount a read-only copy only when requested.
   const [savedTarget, setSavedTarget] = React.useState(null);
+  const [sourceFilter, setSourceFilter] = React.useState('all');
+  const { staticCount, aiCount, hybrid } = getReviewSources(review);
+  const visibleIssues = filterReviewIssues(review.issues, sourceFilter);
   const show = onJump ?? setSavedTarget;
   const lineCount = review.sourceCode?.split(/\r\n?|\n/).length ?? 0;
 
@@ -163,7 +167,16 @@ function ReviewIssues({ review, onJump }) {
 
   return (
     <div className="issues">
-      <h2>Issues</h2>
+      <div className="findings-heading">
+        <h2>Issues</h2>
+        {hybrid && <div className="findings-filters" role="group" aria-label="Filter findings">
+          {[['all', 'All', review.issues.length], ['static', 'Static', staticCount], ['ai', 'AI', aiCount]].map(([key, label, count]) => (
+            <button key={key} type="button" aria-pressed={sourceFilter === key} onClick={() => setSourceFilter(key)}>
+              {label} <span>{count}</span>
+            </button>
+          ))}
+        </div>}
+      </div>
       {savedTarget && (
         <CodeEditor
           value={review.sourceCode}
@@ -173,7 +186,8 @@ function ReviewIssues({ review, onJump }) {
           issueTarget={savedTarget}
         />
       )}
-      {review.issues.map((issue, i) => {
+      {visibleIssues.length === 0 && <p className="suggestion-note">No findings from this source.</p>}
+      {visibleIssues.map((issue, i) => {
         const linked = hasIssueLine(issue.line, lineCount);
         const Card = linked ? 'button' : 'div';
         return (
@@ -186,6 +200,10 @@ function ReviewIssues({ review, onJump }) {
             <span className="issue-header">
               <span className="issue-severity">{issue.severity}</span>
               <span className="issue-type">{issue.type}</span>
+              {issue.source && <span className={`finding-source ${issue.source === 'static' ? 'source-static' : 'source-ai'}`}>
+                {issue.source === 'static' ? 'Static · ESLint' : 'AI'}
+              </span>}
+              {issue.ruleId && <span className="finding-rule">{issue.ruleId}</span>}
               {linked && (
                 <span className="issue-line">
                   Go to line {issue.line}
@@ -205,6 +223,28 @@ function ReviewIssues({ review, onJump }) {
   );
 }
 
+function AnalysisOverview({ review }) {
+  const { staticCount, aiCount, hybrid, meta } = getReviewSources(review);
+  if (!meta) return null; // Existing saved reviews have no analyzer metadata.
+  return (
+    <section className="analysis-overview" aria-label="Review analysis sources">
+      <div className="analysis-mode-row">
+        <div>
+          <h2>{hybrid ? 'Hybrid review' : 'AI review'}</h2>
+          <p>{hybrid ? `ESLint · ${meta.status === 'partial' ? 'Partial scan' : `${meta.ruleCount} rules checked`}` : 'Static analysis not run'}</p>
+        </div>
+        {hybrid && <div className="analysis-counts">
+          <div><strong>{staticCount}</strong><span>Static findings</span></div>
+          <div><strong>{aiCount}</strong><span>AI findings</span></div>
+        </div>}
+      </div>
+      {meta.reason && <p className="analysis-note">{meta.reason}</p>}
+      {meta.truncated && <p className="analysis-note">Showing {meta.reportedFindings} of {meta.totalFindings} rule findings, prioritized by severity.</p>}
+      {hybrid && <p className="analysis-note">Rule-based findings and contextual AI feedback inform the score. This is not a guarantee that the code is correct or secure.</p>}
+    </section>
+  );
+}
+
 function ReviewResult({ review, onJump }) {
   // Keep a newly generated suggestion and its estimates tied to one review.
   return <ReviewContent key={review._id} review={review} onJump={onJump} />;
@@ -214,6 +254,8 @@ function ReviewContent({ review, onJump }) {
   const [suggestion, setSuggestion] = React.useState(null);
   return (
     <div className="review-result">
+
+      <AnalysisOverview review={review} />
 
       {/* Overall Score */}
       <div className="score-overview">

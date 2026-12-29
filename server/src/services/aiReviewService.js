@@ -9,6 +9,7 @@ const validateAIOutput = require('../utils/validateAIOutput');
 const normalizeComplexity = require('../utils/normalizeComplexity');
 const { withComparison, recoverSuggestion } = require('./suggestionComparison');
 const buildImprovedCode = require('../utils/buildImprovedCode');
+const { analyzeStatic, mergeFindings } = require('./staticAnalysis');
 const {
   calculateScoreBreakdown,
   calculateFinalScore,
@@ -44,7 +45,7 @@ function readFindingsPrefix(raw) {
   return null;
 }
 
-function parseReview(rawResponse, sourceCode, language, mode) {
+function parseReview(rawResponse, sourceCode, language, mode, analysis) {
   let output;
   try {
     output = extractJson(rawResponse);
@@ -66,17 +67,19 @@ function parseReview(rawResponse, sourceCode, language, mode) {
     throw new ReviewError('The AI returned incomplete findings. Please retry.', 502, true);
   }
 
-  const { issues } = output;
-  const lines = sourceCode.split('\n').length;
-  for (const issue of issues) {
-    if (!Number.isInteger(issue.line) || issue.line < 1 || issue.line > lines) issue.line = null;
-  }
-
-  const scoreBreakdown = calculateScoreBreakdown({ sourceCode, issues });
+  const lines = sourceCode.split(/\r\n?|\n/).length;
+  // Only the server can mark findings as static. Never trust provenance,
+  // rule IDs or other arbitrary properties supplied by the AI provider.
+  const aiIssues = output.issues.map(({ type, severity, line, title, explanation, suggestion }) => ({
+    source: 'ai', type, severity,
+    line: Number.isInteger(line) && line >= 1 && line <= lines ? line : null,
+    title, explanation, suggestion,
+  }));
+  const scoreBreakdown = calculateScoreBreakdown({ sourceCode, issues: aiIssues, findingsOnly: true });
   const review = {
     summary: typeof output.summary === 'string' && output.summary.trim()
-      ? output.summary : buildFallbackSummary(issues),
-    issues,
+      ? output.summary : buildFallbackSummary(aiIssues),
+    issues: aiIssues,
     complexity: normalizeComplexity(output.complexity),
     strengths: Array.isArray(output.strengths)
       ? output.strengths.filter(value => typeof value === 'string') : [],
@@ -92,6 +95,15 @@ function parseReview(rawResponse, sourceCode, language, mode) {
     throw new ReviewError('The AI returned invalid findings. Please retry.', 502, true);
   }
 
+  const { issues: staticIssues, ...staticMeta } = analysis;
+  const hybrid = ['completed', 'partial'].includes(staticMeta.status);
+  const issues = hybrid ? mergeFindings(staticIssues, aiIssues) : aiIssues;
+  review.issues = issues;
+  review.staticAnalysis = { ...staticMeta, scoreMode: hybrid ? 'hybrid-findings' : 'ai-heuristics' };
+  review.scoreBreakdown = calculateScoreBreakdown({ sourceCode, issues, findingsOnly: hybrid });
+  review.score = calculateFinalScore(review.scoreBreakdown);
+  if (typeof output.summary !== 'string' || !output.summary.trim()) review.summary = buildFallbackSummary(issues);
+
   if (mode === 'full') {
     const code = output.improvedCode || buildImprovedCode({ sourceCode, issues });
     if (isUsable(code, sourceCode, language)) review.improvedCode = code;
@@ -105,10 +117,11 @@ function parseReview(rawResponse, sourceCode, language, mode) {
 }
 
 async function generateReview({ language, sourceCode, singleAttempt = false }, provider = getAIProvider()) {
+  const analysis = analyzeStatic(language, sourceCode);
   async function requestReview(mode, timeoutMs) {
-    const prompt = buildReviewPrompt({ language, sourceCode, mode });
+    const prompt = buildReviewPrompt({ language, sourceCode, mode, staticAnalysis: analysis });
     const raw = await provider.complete(prompt, { mode, timeoutMs });
-    return parseReview(raw, sourceCode, language, mode);
+    return parseReview(raw, sourceCode, language, mode, analysis);
   }
 
   let review;

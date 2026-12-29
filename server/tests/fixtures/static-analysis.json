@@ -1,0 +1,160 @@
+[
+  {
+    "id": "js-eval",
+    "language": "javascript",
+    "sourceCode": "function run(input) { return eval(input); }",
+    "expectedRules": [
+      "no-eval"
+    ]
+  },
+  {
+    "id": "js-timer",
+    "language": "javascript",
+    "sourceCode": "setTimeout(\"doSomething()\", 100);",
+    "expectedRules": [
+      "no-implied-eval"
+    ]
+  },
+  {
+    "id": "js-function-constructor",
+    "language": "javascript",
+    "sourceCode": "const f = new Function(\"return 1\");",
+    "expectedRules": [
+      "no-new-func"
+    ]
+  },
+  {
+    "id": "js-strict-comparison",
+    "language": "javascript",
+    "sourceCode": "function same(value) { return value === 1; }",
+    "expectedRules": []
+  },
+  {
+    "id": "js-loose-comparison",
+    "language": "javascript",
+    "sourceCode": "function same(value) { return value == 1; }",
+    "expectedRules": [
+      "eqeqeq"
+    ]
+  },
+  {
+    "id": "js-null-idiom",
+    "language": "javascript",
+    "sourceCode": "function missing(value) { return value == null; }",
+    "expectedRules": []
+  },
+  {
+    "id": "js-duplicate-key",
+    "language": "javascript",
+    "sourceCode": "const o = { count: 1, count: 2 };",
+    "expectedRules": [
+      "no-dupe-keys"
+    ]
+  },
+  {
+    "id": "js-unreachable",
+    "language": "javascript",
+    "sourceCode": "function answer() { return 1; console.log(2); }",
+    "expectedRules": [
+      "no-unreachable"
+    ]
+  },
+  {
+    "id": "js-nan",
+    "language": "javascript",
+    "sourceCode": "function check(n) { return n === NaN; }",
+    "expectedRules": [
+      "use-isnan"
+    ]
+  },
+  {
+    "id": "js-self-assignment",
+    "language": "javascript",
+    "sourceCode": "let count = 1; count = count;",
+    "expectedRules": [
+      "no-self-assign"
+    ]
+  },
+  {
+    "id": "js-async-executor",
+    "language": "javascript",
+    "sourceCode": "const p = new Promise(async (resolve) => { resolve(1); });",
+    "expectedRules": [
+      "no-async-promise-executor"
+    ]
+  },
+  {
+    "id": "js-debugger",
+    "language": "javascript",
+    "sourceCode": "function test() { debugger; return 1; }",
+    "expectedRules": [
+      "no-debugger"
+    ]
+  },
+  {
+    "id": "js-fake-comment",
+    "language": "javascript",
+    "sourceCode": "// eval(input)\nconst note = \"debugger; x == y\";",
+    "expectedRules": []
+  },
+  {
+    "id": "js-inline-disable",
+    "language": "javascript",
+    "sourceCode": "/* eslint-disable no-eval */\nfunction run(input) { return eval(input); }",
+    "expectedRules": [
+      "no-eval"
+    ]
+  },
+  {
+    "id": "js-safe-callback",
+    "language": "javascript",
+    "sourceCode": "setTimeout(() => doSomething(), 100);",
+    "expectedRules": []
+  },
+  {
+    "id": "js-import-context",
+    "language": "javascript",
+    "sourceCode": "const result = externalService(input);",
+    "expectedRules": []
+  },
+  {
+    "id": "js-return-snippet",
+    "language": "javascript",
+    "sourceCode": "return total + 1;",
+    "expectedRules": []
+  },
+  {
+    "id": "js-jsx",
+    "language": "javascript",
+    "sourceCode": "const Card = () => <div>hello</div>;",
+    "expectedRules": []
+  },
+  {
+    "id": "ts-eval",
+    "language": "typescript",
+    "sourceCode": "function run(input: string): unknown { return eval(input); }",
+    "expectedRules": [
+      "no-eval"
+    ]
+  },
+  {
+    "id": "ts-comparison",
+    "language": "typescript",
+    "sourceCode": "function same(x: number) { return x == 1; }",
+    "expectedRules": [
+      "eqeqeq"
+    ]
+  },
+  {
+    "id": "ts-clean",
+    "language": "typescript",
+    "sourceCode": "interface User { id: number }\nfunction id(user: User): number { return user.id; }",
+    "expectedRules": []
+  },
+  {
+    "id": "tsx-clean",
+    "language": "typescript",
+    "sourceCode": "const Card = (props: { name: string }) => <div>{props.name}</div>;",
+    "expectedRules": []
+  }
+]
