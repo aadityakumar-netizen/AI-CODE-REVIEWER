@@ -2,7 +2,7 @@
   "name": "ai-code-reviewer",
   "displayName": "AI Code Reviewer",
   "description": "Review selected code or the current file with hybrid static analysis and AI-powered feedback.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "aadityakumar-netizen",
   "engines": { "vscode": "^1.96.0" },
   "categories": ["Linters", "Other"],
@@ -41,6 +41,6 @@
   },
   "scripts": {
     "test": "node --test",
-    "package": "npx --yes --package=@vscode/vsce@4.1.1 -- vsce package --no-dependencies --out ../client/public/ai-code-reviewer-0.1.0.vsix"
+    "package": "npx --yes --package=@vscode/vsce@4.1.1 -- vsce package --no-dependencies --out ../client/public/ai-code-reviewer-0.2.0.vsix"
   }
 }

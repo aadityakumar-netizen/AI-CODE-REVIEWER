@@ -18,7 +18,7 @@ Use **Show Last Review**, **Clear Findings**, **Sign Out**, or **Open Website** 
 
 ## Coverage
 
-JavaScript/JSX and TypeScript/TSX use hybrid static analysis and AI. Python, Java, C/C++ and Go use AI. The current editor language mode determines the submitted language. The extension accepts up to 80,000 characters and 2,500 lines per request. Large files should be reviewed as smaller selections. Findings are advisory, not a guarantee of correctness or security.
+JavaScript/JSX and TypeScript/TSX use hybrid static analysis and AI (ESLint). Python uses hybrid Python syntax rules and AI. Java, C/C++ and Go use AI. The current editor language mode determines the submitted language. The extension accepts up to 80,000 characters and 2,500 lines per request. Large files should be reviewed as smaller selections. Findings are advisory, not a guarantee of correctness or security.
 
 ## Privacy and permissions
 

@@ -19,7 +19,7 @@ test('the original line and column are deterministic and directives cannot suppr
 
 test('malformed and unsupported code, oversized input and finding caps are honest', () => {
   expect(analyzeStatic('javascript', 'function broken( {')).toMatchObject({status:'partial',issues:[expect.objectContaining({ruleId:'parse-error'})]});
-  expect(analyzeStatic('python', 'print(1)')).toMatchObject({status:'unsupported',issues:[]});
+  expect(analyzeStatic('java', 'class Demo {}')).toMatchObject({status:'unsupported',issues:[]});
   expect(analyzeStatic('javascript', 'x'.repeat(MAX_CHARACTERS + 1))).toMatchObject({status:'skipped',issues:[]});
   const capped = analyzeStatic('javascript', 'debugger;\n'.repeat(MAX_FINDINGS+5));
   expect(capped.issues).toHaveLength(MAX_FINDINGS);
@@ -62,7 +62,7 @@ test('a separate issue on the same source line is not accidentally discarded', (
 
 test('static-analysis-free languages preserve existing scoring and review flow', async () => {
   const provider = { complete: jest.fn().mockResolvedValue(JSON.stringify({summary:'Reviewed',issues:[],strengths:[],improvedCode:''})) };
-  const result = await generateReview({language:'python',sourceCode:'print(1)',singleAttempt:true},provider);
+  const result = await generateReview({language:'java',sourceCode:'class Demo {}',singleAttempt:true},provider);
   expect(result.staticAnalysis).toMatchObject({status:'unsupported',scoreMode:'ai-heuristics'});
   expect(result.issues).toEqual([]);
   expect(provider.complete).toHaveBeenCalledTimes(1);
@@ -80,4 +80,43 @@ test('automatic PR review sends the changed-line focus and runs hybrid analysis 
   expect(provider.complete.mock.calls[0][0]).toContain('eqeqeq');
   expect(result.issues).toEqual([expect.objectContaining({source:'static',ruleId:'eqeqeq',line:2})]);
   expect(result.staticAnalysis.status).toBe('completed');
+});
+
+test('Python findings use original CRLF line/column and do not analyze incomplete recovered trees', () => {
+  const code = '# example\r\ndef f(items=[]):\r\n    return items';
+  const result = analyzeStatic('python', code);
+  expect(result).toMatchObject({engine:'Python syntax rules',status:'completed',ruleCount:7});
+  expect(result.issues).toEqual([expect.objectContaining({ruleId:'py-mutable-default',line:2,column:13,source:'static'})]);
+  expect(analyzeStatic('python','eval(data)\ndef broken(:\n    pass')).toMatchObject({
+    status:'partial',issues:[expect.objectContaining({ruleId:'parse-error'})],
+  });
+  expect(analyzeStatic('python','x'.repeat(MAX_CHARACTERS+1))).toMatchObject({status:'skipped', issues:[]});
+  const capped = analyzeStatic('python','eval(x)\n'.repeat(MAX_FINDINGS+5));
+  expect(capped).toMatchObject({status:'completed',truncated:true,totalFindings:MAX_FINDINGS+5});
+  expect(capped.issues).toHaveLength(MAX_FINDINGS);
+});
+
+test('Python hybrid review shares rule context, deduplicates AI and persists the engine metadata', async () => {
+  const provider = { complete: jest.fn().mockResolvedValue(JSON.stringify({
+    summary:'The default list is shared.', strengths:[], improvedCode:'',
+    issues:[{line:1,type:'bug',severity:'high',title:'Mutable default',explanation:'Mutable default argument shared across calls.',suggestion:'Use None.'},
+      {line:2,type:'bug',severity:'medium',title:'Wrong operation',explanation:'The function does not add anything.',suggestion:'Add the item.'}],
+  })) };
+  const sourceCode = 'def add(item, items=[]):\n    return items';
+  const response = await generateReview({language:'python',sourceCode,singleAttempt:true},provider);
+  expect(response.staticAnalysis).toMatchObject({engine:'Python syntax rules',status:'completed',scoreMode:'hybrid-findings',ruleCount:7,totalFindings:1});
+  expect(response.issues).toEqual([
+    expect.objectContaining({source:'static',ruleId:'py-mutable-default',line:1}),
+    expect.objectContaining({source:'ai',line:2}),
+  ]);
+  expect(provider.complete.mock.calls[0][0]).toContain('Python syntax rules output');
+  const saved = new Review({user:'507f1f77bcf86cd799439011',language:'python',sourceCode,...response});
+  await expect(saved.validate()).resolves.toBeUndefined();
+  expect(saved.toObject().staticAnalysis.engine).toBe('Python syntax rules');
+});
+
+test('a conditional Python syntax risk cannot hide a more serious contextual AI security finding', () => {
+  const { issues } = analyzeStatic('python','eval(data)');
+  const contextual = {source:'ai',line:1,type:'security',severity:'high',title:'Untrusted data passed to eval',explanation:'Untrusted data can cause code injection.',suggestion:'Use a safe parser.'};
+  expect(mergeFindings(issues,[contextual])).toEqual([contextual, issues[0]]);
 });

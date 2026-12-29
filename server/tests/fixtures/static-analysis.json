@@ -156,5 +156,231 @@
     "language": "typescript",
     "sourceCode": "const Card = (props: { name: string }) => <div>{props.name}</div>;",
     "expectedRules": []
+  },
+  {
+    "id": "py-mutable-list",
+    "language": "python",
+    "sourceCode": "def add(x, items=[]):\n    items.append(x)\n    return items",
+    "expectedRules": [
+      "py-mutable-default"
+    ]
+  },
+  {
+    "id": "py-mutable-dict",
+    "language": "python",
+    "sourceCode": "def f(cache: dict = {}):\n    return cache",
+    "expectedRules": [
+      "py-mutable-default"
+    ]
+  },
+  {
+    "id": "py-mutable-set",
+    "language": "python",
+    "sourceCode": "f = lambda cache={1, 2}: cache",
+    "expectedRules": [
+      "py-mutable-default"
+    ]
+  },
+  {
+    "id": "py-mutable-comp",
+    "language": "python",
+    "sourceCode": "def f(x=[i for i in range(3)]): pass",
+    "expectedRules": [
+      "py-mutable-default"
+    ]
+  },
+  {
+    "id": "py-safe-default",
+    "language": "python",
+    "sourceCode": "def add(x, items=None):\n    if items is None:\n        items = []\n    return items + [x]",
+    "expectedRules": []
+  },
+  {
+    "id": "py-typed-default",
+    "language": "python",
+    "sourceCode": "def f(a: list = None, *, b: tuple = (1, 2)): pass",
+    "expectedRules": []
+  },
+  {
+    "id": "py-bare-except",
+    "language": "python",
+    "sourceCode": "try:\n    run()\nexcept:\n    recover()",
+    "expectedRules": [
+      "py-bare-except"
+    ]
+  },
+  {
+    "id": "py-specific-except",
+    "language": "python",
+    "sourceCode": "try:\n    run()\nexcept ValueError:\n    recover()",
+    "expectedRules": []
+  },
+  {
+    "id": "py-eval",
+    "language": "python",
+    "sourceCode": "def run(data):\n    return eval(data)",
+    "expectedRules": [
+      "py-dynamic-execution"
+    ]
+  },
+  {
+    "id": "py-exec",
+    "language": "python",
+    "sourceCode": "exec(data)",
+    "expectedRules": [
+      "py-dynamic-execution"
+    ]
+  },
+  {
+    "id": "py-qualified-call",
+    "language": "python",
+    "sourceCode": "service.eval(data)",
+    "expectedRules": []
+  },
+  {
+    "id": "py-duplicate-string-key",
+    "language": "python",
+    "sourceCode": "data = {\"name\": 1, \"name\": 2}",
+    "expectedRules": [
+      "py-duplicate-key"
+    ]
+  },
+  {
+    "id": "py-duplicate-number-key",
+    "language": "python",
+    "sourceCode": "data = {1: \"a\", 1: \"b\"}",
+    "expectedRules": [
+      "py-duplicate-key"
+    ]
+  },
+  {
+    "id": "py-distinct-keys",
+    "language": "python",
+    "sourceCode": "data = {\"name\": 1, \"other\": 1}",
+    "expectedRules": []
+  },
+  {
+    "id": "py-unknown-keys",
+    "language": "python",
+    "sourceCode": "data = {a: 1, b: 2}",
+    "expectedRules": []
+  },
+  {
+    "id": "py-identity-number",
+    "language": "python",
+    "sourceCode": "if count is 1000:\n    print(count)",
+    "expectedRules": [
+      "py-literal-identity"
+    ]
+  },
+  {
+    "id": "py-identity-string",
+    "language": "python",
+    "sourceCode": "if name is not \"yes\":\n    print(name)",
+    "expectedRules": [
+      "py-literal-identity"
+    ]
+  },
+  {
+    "id": "py-identity-negative",
+    "language": "python",
+    "sourceCode": "if value is (-2): pass",
+    "expectedRules": [
+      "py-literal-identity"
+    ]
+  },
+  {
+    "id": "py-normal-comparison",
+    "language": "python",
+    "sourceCode": "if x is None or x == 1000 or x is True: pass",
+    "expectedRules": []
+  },
+  {
+    "id": "py-tuple-assert",
+    "language": "python",
+    "sourceCode": "assert (ready, \"not ready\")",
+    "expectedRules": [
+      "py-tuple-assert"
+    ]
+  },
+  {
+    "id": "py-assert-message",
+    "language": "python",
+    "sourceCode": "assert ready, \"not ready\"\nassert (ready)\nassert ()\nassert (*items,)",
+    "expectedRules": []
+  },
+  {
+    "id": "py-unreachable-return",
+    "language": "python",
+    "sourceCode": "def f():\n    return 1\n    print(2)",
+    "expectedRules": [
+      "py-unreachable"
+    ]
+  },
+  {
+    "id": "py-unreachable-continue",
+    "language": "python",
+    "sourceCode": "for x in items:\n    continue\n    print(x)",
+    "expectedRules": [
+      "py-unreachable"
+    ]
+  },
+  {
+    "id": "py-unreachable-group",
+    "language": "python",
+    "sourceCode": "def f():\n    x = 1; return x; print(x)",
+    "expectedRules": [
+      "py-unreachable"
+    ]
+  },
+  {
+    "id": "py-conditional-return",
+    "language": "python",
+    "sourceCode": "def f(x):\n    if x:\n        return 1\n    return 2",
+    "expectedRules": []
+  },
+  {
+    "id": "py-comment-and-string",
+    "language": "python",
+    "sourceCode": "# eval(text)\ntext = \"def f(x=[]): pass\"\n# assert (x, y)",
+    "expectedRules": []
+  },
+  {
+    "id": "py-fstring-exec",
+    "language": "python",
+    "sourceCode": "text = f\"{eval(data)}\"",
+    "expectedRules": [
+      "py-dynamic-execution"
+    ]
+  },
+  {
+    "id": "py-comment-directive",
+    "language": "python",
+    "sourceCode": "def f(x=[]): # noqa\n    return x",
+    "expectedRules": [
+      "py-mutable-default"
+    ]
+  },
+  {
+    "id": "py-mixed",
+    "language": "python",
+    "sourceCode": "def f(x=[]):\n    return eval(x)\n    print(x)",
+    "expectedRules": [
+      "py-mutable-default",
+      "py-dynamic-execution",
+      "py-unreachable"
+    ]
+  },
+  {
+    "id": "py-context",
+    "language": "python",
+    "sourceCode": "def f(items):\n    return external_service(items)",
+    "expectedRules": []
+  },
+  {
+    "id": "py-nested-safe",
+    "language": "python",
+    "sourceCode": "def f(x):\n    if x is None:\n        return []\n    return [i for i in x]",
+    "expectedRules": []
   }
 ]
