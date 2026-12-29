@@ -125,6 +125,19 @@ code editing experience.
 - Browse up to 12 source files.
 - Select individual files for AI-powered review.
 - Review repository code without manually copying files.
+- **Automatic pull request review:** a repository workflow checks added/modified lines using the hybrid engine for JavaScript and TypeScript and AI for the other supported languages. GitHub receives an advisory review with inline comments and a findings summary.
+
+#### Enable automatic pull request reviews
+
+1. Sign into the deployed AI Code Reviewer and open **GitHub**.
+2. Enter your repository and authorize the review service and its configured AI provider to process changed source files. Create a repository-scoped review token and copy it immediately.
+3. In the repository's **Settings → Secrets and variables → Actions**, create the repository secret `AI_CODE_REVIEWER_TOKEN`. Never commit the token.
+4. Download [ai-code-review.yml](client/public/ai-code-review.yml) from the GitHub page and commit it to `.github/workflows/ai-code-review.yml` on the default branch. This repository already contains the same workflow, so its owner only needs to configure the secret.
+5. Open, reopen, mark ready, or update a non-draft PR from a branch in the same repository. The Actions run posts a GitHub review and up to 8 inline comments. If an inline anchor is rejected, the summary retains all reported findings.
+
+The workflow runs trusted base-branch code and uses GitHub's built-in short-lived token with only contents-read and pull-requests-write permissions. It **never checks out or executes the PR code**. It skips forks and drafts, deletion-only files, generated/hidden paths, missing or incomplete patches, and oversized files. It reviews up to 3 supported files per run from the first 100 changed files; each file is capped at 12,000 characters and 400 lines. Results are advisory, not an approval or merge block. The service uses one AI attempt per file and limits accounts to 10 automatic file reviews per UTC day with a configurable site-wide budget. An attempted AI call counts even if it fails. The API stores only integration metadata, hashed credentials and usage counters, not the submitted code or review results. Source is sent to the configured AI provider and findings are posted in GitHub. Replacing/revoking the token disables subsequent requests with the old token. The token is scoped to a repository name, not a GitHub OAuth installation; a maintainer must install the workflow and secret separately.
+
+Run the workflow tests with `python3 tests/pr_workflow_test.py`. They simulate GitHub and review API responses, including inline anchors, fallback summaries and stale PR guards.
 
 ### Dashboard and Review History
 
@@ -520,6 +533,7 @@ OLLAMA_MODEL=codellama
 | `JWT_SECRET` | Long, random JWT signing secret | Required |
 | `JWT_EXPIRES_IN` | Authentication token lifetime | `7d` |
 | `GUEST_DAILY_BUDGET` | Maximum guest AI attempts across the site per UTC day (0 disables guest review) | `30` |
+| `PR_REVIEW_DAILY_BUDGET` | Site-wide maximum automatic PR file review attempts per UTC day (0 disables automation) | `30` |
 | `AI_PROVIDER` | Active AI provider | `ollama` |
 | `GEMINI_API_KEY` | Gemini authentication key | Required for Gemini |
 | `GEMINI_MODEL` | Gemini model | `gemini-2.5-flash` |
@@ -569,6 +583,10 @@ Authorization: Bearer <token>
 
 | Method | Endpoint | Description | Auth |
 |---|---|---|---|
+| GET | `/api/github/automation` | Read integration status and allowance | Yes |
+| POST | `/api/github/automation` | Create/replace repository-scoped review token | Yes |
+| DELETE | `/api/github/automation` | Revoke review token | Yes |
+| POST | `/api/github/pull-review` | Review a changed source file (scoped review token required) | Review token |
 | GET | `/api/guest-reviews/allowance` | Read guest allowance for the current network | No |
 | POST | `/api/guest-reviews` | Create a transient guest review | No |
 | POST | `/api/reviews` | Create and save an AI review | Yes |

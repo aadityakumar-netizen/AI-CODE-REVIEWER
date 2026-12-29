@@ -67,3 +67,17 @@ test('static-analysis-free languages preserve existing scoring and review flow',
   expect(result.issues).toEqual([]);
   expect(provider.complete).toHaveBeenCalledTimes(1);
 });
+
+test('automatic PR review sends the changed-line focus and runs hybrid analysis in one compact AI attempt', async () => {
+  const provider = { complete: jest.fn().mockResolvedValue(JSON.stringify({
+    summary:'Changed comparison uses coercion.', issues:[], strengths:[], edits:[],
+  })) };
+  const sourceCode = 'function first() { return 1; }\nfunction same(x) { return x == 1; }';
+  const result = await generateReview({ language:'javascript', sourceCode, singleAttempt:true, changedLines:[2] }, provider);
+  expect(provider.complete).toHaveBeenCalledTimes(1);
+  expect(provider.complete.mock.calls[0][1]).toMatchObject({mode:'findings'});
+  expect(provider.complete.mock.calls[0][0]).toContain('line numbers (1-based): 2.');
+  expect(provider.complete.mock.calls[0][0]).toContain('eqeqeq');
+  expect(result.issues).toEqual([expect.objectContaining({source:'static',ruleId:'eqeqeq',line:2})]);
+  expect(result.staticAnalysis.status).toBe('completed');
+});

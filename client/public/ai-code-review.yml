@@ -1,0 +1,239 @@
+# Save as .github/workflows/ai-code-review.yml on the default branch.
+# Configure AI_CODE_REVIEWER_TOKEN as a repository Actions secret first.
+# Trusted base workflow only. NEVER checkout or execute PR code in this job.
+name: AI Code Reviewer
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: ai-code-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    if: ${{ !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Review changed files without executing PR code
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVIEW_TOKEN: ${{ secrets.AI_CODE_REVIEWER_TOKEN }}
+        run: |
+          python3 - <<'PYTHON'
+          import base64
+          import json
+          import os
+          import re
+          import sys
+          import urllib.error
+          import urllib.parse
+          import urllib.request
+
+          API = "https://ai-code-reviewer-api-three.vercel.app/api/github/pull-review"
+          MAX_FILES = 3
+          MAX_CHARS = 12000
+          MAX_LINES = 400
+          MAX_COMMENTS = 8
+          MARKER = "<!-- ai-code-reviewer: automated review -->"
+          EXTENSIONS = {"js", "jsx", "mjs", "cjs", "ts", "tsx", "py", "java", "go", "cpp", "cc", "c", "h", "hpp"}
+          IGNORED = {"node_modules", "dist", "build", "coverage", "vendor", ".git", ".github", ".venv"}
+
+          class HttpError(Exception):
+              def __init__(self, status):
+                  self.status = status
+
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args, **kwargs):
+                  return None
+
+          def call(url, token, data=None, github=False):
+              headers = {"Authorization": "Bearer " + token, "Accept": "application/json",
+                         "User-Agent": "AI-Code-Reviewer-Workflow", "Content-Type": "application/json"}
+              if github:
+                  headers.update({"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"})
+              request = urllib.request.Request(url, headers=headers,
+                  data=json.dumps(data).encode("utf-8") if data is not None else None)
+              try:
+                  with urllib.request.build_opener(NoRedirect()).open(request, timeout=110) as response:
+                      return json.loads(response.read(4_000_000))
+              except urllib.error.HTTPError as error:
+                  # Never print response bodies, source, or credentials.
+                  raise HttpError(error.code) from None
+              except (urllib.error.URLError, TimeoutError, OSError, ValueError):
+                  raise HttpError(0) from None
+
+          def eligible(path):
+              parts = path.split("/")
+              return bool(path and len(path) <= 512 and not any(ord(c) < 32 or ord(c) == 127 for c in path)
+                  and "\\" not in path and not any(p in IGNORED or p.startswith(".") or not p for p in parts)
+                  and not path.lower().endswith(".min.js") and "." in parts[-1]
+                  and parts[-1].rsplit(".", 1)[-1].lower() in EXTENSIONS)
+
+          def additions(patch, expected):
+              # Only lines beginning with '+' INSIDE a hunk are on the new side.
+              # Reject missing/truncated patches rather than inventing line numbers.
+              if not isinstance(patch, str) or not isinstance(expected, int) or expected < 1:
+                  return {}
+              result = {}
+              line = None
+              for item in patch.split("\n"):
+                  match = re.match(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@", item)
+                  if match:
+                      line = int(match.group(1))
+                  elif line is not None:
+                      if item.startswith("+"):
+                          result[line] = item[1:]
+                          line += 1
+                      elif item.startswith(" "):
+                          line += 1
+                      elif item.startswith("-") or item.startswith("\\"):
+                          pass
+                      elif item:
+                          return {}
+              return result if len(result) == expected else {}
+
+          def safe(value, limit=240):
+              # Render model output and filenames as plain text, not executable markup,
+              # mentions, Markdown links, or HTML. Never interpolate them into shell.
+              value = " ".join(str(value or "").split())[:limit]
+              return "".join("&#%d;" % ord(c) if c in "&<>@[]()!#*_`~|\\:" else
+                             ("%EF%BF%BD" if ord(c) < 32 else c) for c in value)
+
+          def issue_text(issue):
+              severity = str(issue.get("severity", "medium")).lower()
+              if severity not in {"low", "medium", "high", "critical"}:
+                  severity = "medium"
+              source = "Static · ESLint" if issue.get("source") == "static" else "AI"
+              rule = " (" + safe(issue["ruleId"], 60) + ")" if issue.get("ruleId") else ""
+              return "**" + severity.upper() + " · " + source + rule + "** — " + safe(issue.get("title"), 150) + "\n\n" + safe(issue.get("explanation")) + "\n\n**Suggestion:** " + safe(issue.get("suggestion"))
+
+          def main():
+              token = os.environ.get("REVIEW_TOKEN", "")
+              if not token:
+                  print("Automatic review skipped: AI_CODE_REVIEWER_TOKEN is not configured.")
+                  return
+              repo = os.environ["GITHUB_REPOSITORY"]
+              gh_token = os.environ["GH_TOKEN"]
+              with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as event_file:
+                  event = json.load(event_file)
+              pr = event["pull_request"]
+              number, sha = pr["number"], pr["head"]["sha"]
+              # This workflow intentionally handles same-repository PRs only.
+              if pr.get("draft") or pr["head"]["repo"]["full_name"].lower() != repo.lower():
+                  print("Automatic review skipped: draft or fork PR.")
+                  return
+              if not re.fullmatch(r"[0-9a-f]{40}", sha) or not isinstance(number, int):
+                  raise ValueError("Invalid PR metadata")
+              root = "https://api.github.com/repos/" + "/".join(urllib.parse.quote(part, safe="") for part in repo.split("/"))
+              pulls = root + "/pulls/" + str(number)
+              def gh(path, data=None):
+                  return call(path, gh_token, data, github=True)
+              current = gh(pulls)
+              if current["state"] != "open" or current["head"]["sha"] != sha:
+                  print("Automatic review skipped: PR advanced or closed.")
+                  return
+              # Avoid reposting a completed review for this head on normal reruns.
+              previous = gh(pulls + "/reviews?per_page=100")
+              if any(r.get("commit_id") == sha and r.get("user", {}).get("login") == "github-actions[bot]"
+                     and MARKER in (r.get("body") or "") for r in previous):
+                  print("Automatic review already posted for this revision.")
+                  return
+              files = gh(pulls + "/files?per_page=100")
+              reviewed, skipped, failed, omitted, attempts = 0, 0, 0, 0, 0
+              comments, details, coverage = [], [], []
+              for file in files:
+                  path = file.get("filename", "")
+                  added = additions(file.get("patch"), file.get("additions"))
+                  if (file.get("status") == "removed" or not eligible(path) or not added or
+                          not re.fullmatch(r"[0-9a-f]{40}", file.get("sha", "")) or attempts >= MAX_FILES):
+                      skipped += 1
+                      continue
+                  try:
+                      blob = gh(root + "/git/blobs/" + file["sha"])
+                      if blob.get("encoding") != "base64" or blob.get("size", MAX_CHARS + 1) > MAX_CHARS * 4:
+                          skipped += 1
+                          continue
+                      source = base64.b64decode(blob["content"]).decode("utf-8")
+                      lines = re.split(r"\r\n?|\n", source)
+                      if (not source.strip() or "\x00" in source or len(source) > MAX_CHARS or len(lines) > MAX_LINES
+                              or any(n < 1 or n > len(lines) or lines[n-1] != text.rstrip("\r") for n, text in added.items())):
+                          skipped += 1
+                          continue
+                      attempts += 1
+                      result = call(API, token, {"repository": repo, "pullNumber": number, "headSha": sha,
+                          "path": path, "sourceCode": source, "changedLines": sorted(added)})
+                      if not result.get("success"):
+                          raise HttpError(0)
+                      data = result["data"]
+                      reviewed += 1
+                      mode = data.get("analysis")
+                      coverage.append(safe(path) + " — " + ("Hybrid" if mode == "completed" else "Partial static + AI" if mode == "partial" else "AI only"))
+                      omitted += int(data.get("omittedFindings", 0))
+                      for issue in data.get("issues", [])[:12]:
+                          line = issue.get("line")
+                          if type(line) is not int or line not in added:
+                              continue
+                          message = issue_text(issue)
+                          details.append("#### " + safe(path) + " · line " + str(line) + "\n" + message)
+                          if len(comments) < MAX_COMMENTS:
+                              comments.append({"path": path, "line": line, "side": "RIGHT", "body": message})
+                  except (HttpError, UnicodeError, ValueError, KeyError) as error:
+                      failed += 1
+                      # Reject invalid credentials or exhausted shared quota without
+                      # spending additional provider calls.
+                      if isinstance(error, HttpError) and error.status in {401, 403, 429}:
+                          print("Automatic review stopped with HTTP " + str(error.status) + ". Check configuration or allowance.")
+                          skipped += len(files) - files.index(file) - 1
+                          break
+              skipped += max(0, int(pr.get("changed_files", len(files))) - len(files))
+              title = "## AI Code Reviewer · Automatic pull request review"
+              summary = [MARKER if not failed else "<!-- ai-code-reviewer: partial review -->", title, f"**{reviewed}** files reviewed · **{len(details)}** findings on changed lines · **{skipped}** skipped · **{failed}** failed.",
+                         "Coverage: up to 3 supported files per run; only verified added/modified lines. Other files, old-line or unlocated findings may be omitted. "
+                         "This is advisory feedback, not an approval, test run, or security guarantee."]
+              if coverage:
+                  summary += ["**Analysis coverage**", "\n".join("- " + item for item in coverage)]
+              if omitted:
+                  summary.append(f"{omitted} additional findings were not reported (outside changed lines or response limit).")
+              if details:
+                  summary += ["### Findings", "\n\n".join(details)]
+              elif not reviewed:
+                  summary.append("No eligible file review completed. Check the file limits, token, daily allowance and Actions log.")
+              else:
+                  summary.append("No actionable findings were returned for the reviewed changed lines.")
+              if failed:
+                  summary.append("Some reviews did not complete. Check configuration and allowance before rerunning.")
+              # Refuse stale review if a new commit arrived while AI was running.
+              latest = gh(pulls)
+              if latest["state"] != "open" or latest["head"]["sha"] != sha:
+                  print("Automatic review skipped: PR advanced or closed.")
+                  return
+              body = "\n\n".join(summary)
+              payload = {"commit_id": sha, "event": "COMMENT", "body": body, "comments": comments}
+              try:
+                  gh(pulls + "/reviews", payload)
+              except HttpError as error:
+                  if error.status != 422 or not comments:
+                      raise
+                  # If GitHub rejects an inline anchor, retain all findings in a review
+                  # summary rather than losing the report.
+                  payload["body"] += "\n\nInline anchors were unavailable; findings are listed above."
+                  payload.pop("comments")
+                  gh(pulls + "/reviews", payload)
+              print(f"Automatic review posted: {reviewed} reviewed, {len(details)} findings, {skipped} skipped, {failed} failed.")
+              if failed:
+                  sys.exit(1)
+
+          if __name__ == "__main__":
+              try:
+                  main()
+              except HttpError as error:
+                  print("Automatic review failed (HTTP " + str(error.status) + "). Check Actions permissions, configuration and network.")
+                  sys.exit(1)
+          PYTHON
