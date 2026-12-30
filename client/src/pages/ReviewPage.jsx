@@ -4,6 +4,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { createReview, createGuestReview, getGuestAllowance } from '../services/reviewService';
 import { useAuth } from '../context/AuthContext';
 import { LANGUAGE_LABELS, reviewInputError } from '../utils/languageMismatch';
+import { SOURCE_ACCEPT, readSourceFile, sampleFor, isReviewShortcut } from '../utils/editorDraft';
 
 import CodeEditor from '../components/CodeEditor';
 import ReviewResult from '../components/ReviewResult';
@@ -19,7 +20,7 @@ function ReviewPage() {
 
 function ReviewWorkspace({ guest }) {
   const location = useLocation();
-  const githubFile = location.state?.githubFile || '';
+  const [draftFile, setDraftFile] = useState(location.state?.githubFile || '');
   const [language, setLanguage] = useState(location.state?.language || 'javascript');
   const [sourceCode, setSourceCode] = useState(location.state?.sourceCode || '');
   const [status, setStatus] = useState('idle'); // idle | loading | error
@@ -30,6 +31,51 @@ function ReviewWorkspace({ guest }) {
   const [allowanceError, setAllowanceError] = useState(false);
   const [refreshingAllowance, setRefreshingAllowance] = useState(guest);
   const resultsRef = useRef(null);
+  const editorShell = useRef(null);
+  const formRef = useRef(null);
+  const fileInput = useRef(null);
+  const expandButton = useRef(null);
+  const cancelDraftButton = useRef(null);
+  const draftActionOrigin = useRef(null);
+  const submitLock = useRef(false);
+  const importLock = useRef(false);
+  const [importing, setImporting] = useState(false);
+  const [draftError, setDraftError] = useState('');
+  const [pendingDraft, setPendingDraft] = useState(null);
+  const [expanded, setExpanded] = useState(false);
+
+  useEffect(() => {
+    if (!expanded) return;
+    // Keep the same Monaco instance while the workspace is maximized.
+    // Exclude the surrounding app from keyboard and assistive navigation.
+    const inert = [];
+    const root = document.getElementById('root');
+    for (let node = editorShell.current; node && node !== root; node = node.parentElement) {
+      for (const sibling of node.parentElement?.children || []) {
+        if (sibling !== node && !sibling.inert) {
+          sibling.inert = true;
+          inert.push(sibling);
+        }
+      }
+    }
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    expandButton.current?.focus({ preventScroll: true });
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      inert.forEach(node => { node.inert = false; });
+    };
+  }, [expanded]);
+
+  useEffect(() => {
+    if (pendingDraft) cancelDraftButton.current?.focus({ preventScroll: true });
+    else if (draftActionOrigin.current) {
+      const origin = draftActionOrigin.current;
+      if (origin !== document.body && origin.isConnected && !origin.disabled) origin.focus({ preventScroll: true });
+      else expandButton.current?.focus({ preventScroll: true });
+      draftActionOrigin.current = null;
+    }
+  }, [pendingDraft]);
 
   async function refreshAllowance() {
     setRefreshingAllowance(true);
@@ -68,21 +114,71 @@ function ReviewWorkspace({ guest }) {
   const suggestion = problem?.suggestion;
   const guestTooLarge = guest && allowance && (sourceCode.length > allowance.maxCharacters ||
     sourceCode.split(/\r\n?|\n/).length > allowance.maxLines);
-  const canReview = hasInput && !problem && !guestTooLarge && status !== 'loading' && !review &&
+  const draftBusy = status === 'loading' || importing;
+  const canReview = hasInput && !problem && !guestTooLarge && !draftBusy && !pendingDraft && !review &&
     (!guest || (allowance?.available && !refreshingAllowance));
 
   function updateDraft(nextLanguage, nextCode) {
     setLanguage(nextLanguage);
     setSourceCode(nextCode);
     setIssueTarget(null);
+    setDraftError('');
     setReview(null);
     setStatus('idle');
   }
 
+  function applyDraft(draft) {
+    updateDraft(draft.language, draft.sourceCode);
+    setDraftFile(draft.fileName || '');
+    setPendingDraft(null);
+  }
+
+  function offerDraft(draft) {
+    setDraftError('');
+    if (sourceCode.length) {
+      draftActionOrigin.current = document.activeElement;
+      setPendingDraft(draft);
+    }
+    else applyDraft(draft);
+  }
+
+  async function importFile(event) {
+    const file = event.target.files?.[0];
+    // Let the user choose the same file again, even after a rejected import.
+    event.target.value = '';
+    if (!file || draftBusy || pendingDraft || importLock.current || submitLock.current) return;
+    importLock.current = true;
+    setImporting(true);
+    setDraftError('');
+    try {
+      const draft = await readSourceFile(file);
+      offerDraft({ ...draft, kind: 'file' });
+    } catch (err) {
+      setDraftError(err.message);
+    } finally {
+      importLock.current = false;
+      setImporting(false);
+    }
+  }
+
+  function handleEditorShortcut(event) {
+    if (isReviewShortcut(event)) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat && canReview && !submitLock.current) formRef.current?.requestSubmit();
+    } else if (event.key === 'Escape' && expanded && !event.defaultPrevented) {
+      event.preventDefault();
+      setExpanded(false);
+      expandButton.current?.focus({ preventScroll: true });
+    }
+  }
+
   async function handleSubmit(event) {
     event.preventDefault();
-    if (!canReview) return;
+    if (!canReview || submitLock.current || importLock.current) return;
 
+    submitLock.current = true;
+    setExpanded(false);
     setStatus('loading');
     setError('');
     setReview(null);
@@ -100,6 +196,7 @@ function ReviewWorkspace({ guest }) {
       setStatus('error');
     } finally {
       if (guest) await refreshAllowance();
+      submitLock.current = false;
     }
   }
 
@@ -133,65 +230,105 @@ function ReviewWorkspace({ guest }) {
           </div>
         </section>
       )}
-      {githubFile && <div className="github-context">GitHub file: <strong>{githubFile}</strong></div>}
 
       <div className="review-workspace">
-        <form onSubmit={handleSubmit} className="review-form" aria-label="Code review editor">
-          <div className="workspace-input-header">
-            <label className="field">
-              <span className="field-label">Language</span>
-              <select
-                value={language}
-                onChange={(e) => updateDraft(e.target.value, sourceCode)}
-                disabled={status === 'loading'}
-                className="language-select"
+        <div ref={editorShell}
+          className={`workspace-editor-shell${expanded ? ' workspace-editor-expanded' : ''}`}
+          role={expanded ? 'dialog' : undefined}
+          aria-modal={expanded || undefined}
+          aria-label={expanded ? 'Full-screen code editor' : undefined}
+          onKeyDownCapture={handleEditorShortcut}
+        >
+          <form ref={formRef} onSubmit={handleSubmit} className="review-form" aria-label="Code review editor">
+            <div className="workspace-input-header">
+              <label className="field">
+                <span className="field-label">Language</span>
+                <select
+                  value={language}
+                  onChange={(e) => updateDraft(e.target.value, sourceCode)}
+                  disabled={draftBusy || Boolean(pendingDraft)}
+                  className="language-select"
+                >
+                  {Object.entries(LANGUAGE_LABELS).map(([lang, label]) => (
+                    <option key={lang} value={lang}>{label}</option>
+                  ))}
+                </select>
+              </label>
+              <button
+                type="submit"
+                className={`review-button workspace-review-action ${review ? 'reviewed' : ''}`}
+                aria-describedby={problem ? 'language-warning' : undefined}
+                aria-keyshortcuts="Control+Enter Meta+Enter"
+                title="Review code (Ctrl+Enter or Command+Enter)"
+                disabled={!canReview}
               >
-                {Object.entries(LANGUAGE_LABELS).map(([lang, label]) => (
-                  <option key={lang} value={lang}>{label}</option>
-                ))}
-              </select>
-            </label>
-            <button
-              type="submit"
-              className={`review-button workspace-review-action ${review ? 'reviewed' : ''}`}
-              aria-describedby={problem ? 'language-warning' : undefined}
-              disabled={!canReview}
-            >
-              {status === 'loading' ? 'Reviewing…' : review ? '✓ Reviewed' : guest ? 'Review as Guest' : 'Review Code'}
-            </button>
-            <div className="review-engine-note">
-              {['javascript', 'typescript'].includes(language)
-                ? 'Hybrid analysis · ESLint + AI'
-                : language === 'python'
-                  ? 'Hybrid analysis · Python syntax rules + AI'
-                  : 'AI analysis · Static rules currently available for JavaScript, TypeScript and Python'}
+                {status === 'loading' ? 'Reviewing…' : review ? '✓ Reviewed' : guest ? 'Review as Guest' : 'Review Code'}
+              </button>
+              <div className="review-engine-note">
+                {['javascript', 'typescript'].includes(language)
+                  ? 'Hybrid analysis · ESLint + AI'
+                  : language === 'python'
+                    ? 'Hybrid analysis · Python syntax rules + AI'
+                    : 'AI analysis · Static rules currently available for JavaScript, TypeScript and Python'}
+              </div>
             </div>
-          </div>
-          {guestTooLarge && (
-            <div className="language-warning" role="status">
-              Guest reviews support up to 6,000 characters and 180 lines. <Link to="/login">Sign in</Link> to review a larger file.
-            </div>
-          )}
-          {problem && (
-            <div className="language-warning">
-              <span id="language-warning" role="status">{problem.message}</span>
-              {suggestion && (
-                <button type="button" className="review-button" onClick={() => updateDraft(suggestion, sourceCode)}>
-                  Switch to {LANGUAGE_LABELS[suggestion]}
+            <div className="workspace-draft-tools">
+              <div className="draft-tool-row" aria-label="Editor tools" role="group">
+                <input ref={fileInput} type="file" accept={SOURCE_ACCEPT} onChange={importFile} hidden />
+                <button type="button" disabled={draftBusy || Boolean(pendingDraft)} onClick={() => fileInput.current?.click()}>
+                  {importing ? 'Reading file…' : 'Upload file'}
                 </button>
+                <button type="button" disabled={draftBusy || Boolean(pendingDraft)} onClick={() => offerDraft({ kind: 'sample', language, sourceCode: sampleFor(language) })}>Load sample</button>
+                <button type="button" disabled={draftBusy || Boolean(pendingDraft) || !sourceCode.length} onClick={() => offerDraft({ kind: 'clear', language, sourceCode: '' })}>Clear</button>
+                <button type="button" className="draft-expand" ref={expandButton} aria-pressed={expanded} disabled={status === 'loading' && !expanded}
+                  onClick={() => setExpanded(value => !value)} title={expanded ? 'Exit full screen (Escape)' : 'Expand the editor'}>
+                  {expanded ? 'Exit full screen' : 'Full screen'}
+                </button>
+              </div>
+              {draftFile && <div className="draft-file-name" title={draftFile}>File: <strong>{draftFile}</strong></div>}
+              {draftError && <p className="draft-import-error" role="alert">{draftError}</p>}
+              {pendingDraft && (
+                <div className="draft-confirm" role="group" aria-label="Confirm draft replacement">
+                  <p id="draft-confirm-message">{pendingDraft.kind === 'clear' ? 'Clear the current draft and review results?' :
+                    pendingDraft.kind === 'file' ? `Replace the current draft with ${pendingDraft.fileName}?` :
+                      `Replace the current draft with a ${LANGUAGE_LABELS[pendingDraft.language]} sample?`}</p>
+                  <button type="button" ref={cancelDraftButton} aria-describedby="draft-confirm-message" onClick={() => setPendingDraft(null)}>Cancel</button>
+                  <button type="button" className="draft-confirm-action" onClick={() => applyDraft(pendingDraft)}>
+                    {pendingDraft.kind === 'clear' ? 'Clear code' : 'Replace code'}
+                  </button>
+                </div>
               )}
             </div>
-          )}
-          <CodeEditor
-            value={sourceCode}
-            language={language}
-            onChange={code => updateDraft(language, code)}
-            readOnly={status === 'loading'}
-            warning={Boolean(problem)}
-            issues={review?.issues}
-            issueTarget={issueTarget}
-          />
-        </form>
+            {guestTooLarge && (
+              <div className="language-warning" role="status">
+                Guest reviews support up to 6,000 characters and 180 lines. <Link to="/login">Sign in</Link> to review a larger file.
+              </div>
+            )}
+            {problem && (
+              <div className="language-warning">
+                <span id="language-warning" role="status">{problem.message}</span>
+                {suggestion && (
+                  <button type="button" className="review-button" onClick={() => updateDraft(suggestion, sourceCode)} disabled={draftBusy || Boolean(pendingDraft)}>
+                    Switch to {LANGUAGE_LABELS[suggestion]}
+                  </button>
+                )}
+              </div>
+            )}
+            <CodeEditor
+              value={sourceCode}
+              language={language}
+              onChange={code => updateDraft(language, code)}
+              readOnly={draftBusy}
+              warning={Boolean(problem)}
+              issues={review?.issues}
+              issueTarget={issueTarget}
+            />
+            <div className="workspace-editor-hints">
+              <span><kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>Enter</kbd> to review</span>
+              {expanded && <span><kbd>Esc</kbd> to exit full screen</span>}
+            </div>
+          </form>
+        </div>
 
         <section className="workspace-results" ref={resultsRef} tabIndex={-1} aria-label="Review results">
           {review ? (

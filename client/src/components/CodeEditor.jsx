@@ -21,6 +21,7 @@ function CodeEditor({ value, language, onChange, readOnly, warning, issues, issu
   const [duplicateNotice, setDuplicateNotice] = useState(0);
   const pendingPaste = useRef(null);
   const lastPasteRange = useRef(null);
+  const syncingDraft = useRef(false);
 
   const notifyChange = useEffectEvent((text) => onChange?.(text));
 
@@ -137,7 +138,7 @@ function CodeEditor({ value, language, onChange, readOnly, warning, issues, issu
       setDuplicateNotice(0);
       setPasteHint('');
       setLineCount(model.getLineCount());
-      notifyChange(model.getValue());
+      if (!syncingDraft.current) notifyChange(model.getValue());
     });
     if (document.activeElement === fallback.current) {
       const { selectionStart, selectionEnd } = fallback.current;
@@ -187,6 +188,22 @@ function CodeEditor({ value, language, onChange, readOnly, warning, issues, issu
       ariaLabel: `${title}, ${LANGUAGE_LABELS[language]}${warning ? '. Check the language warning.' : ''}`,
     });
   }, [monaco, language, readOnly, wrap, warning, title, numberWidth]);
+
+  // File, sample and clear actions replace the controlled draft without
+  // remounting Monaco. Do not treat the external value as an editor edit.
+  useEffect(() => {
+    if (!monaco) return;
+    const control = instance.current;
+    if (control.getValue() === value) return;
+    syncingDraft.current = true;
+    try {
+      control.setValue(value);
+      control.setPosition({ lineNumber: 1, column: 1 });
+      control.setScrollTop(0);
+    } finally {
+      syncingDraft.current = false;
+    }
+  }, [monaco, value]);
 
   useEffect(() => {
     if (!monaco || !issues?.length) return;
