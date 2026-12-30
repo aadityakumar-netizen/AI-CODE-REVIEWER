@@ -1,40 +1,23 @@
 const { verifyToken } = require('../utils/token');
+const PublicError = require('./publicError');
 
 function protect(req, res, next) {
-  const authHeader = req.headers.authorization;
-
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    const error = new Error('Not authorized. No token provided.');
-    error.statusCode = 401;
-    return next(error);
+  const header = req.headers.authorization;
+  if (typeof header !== 'string' || !header.startsWith('Bearer ') || !header.substring(7).trim()) {
+    return next(new PublicError('Not authorized. No token provided.', 401));
   }
-
-  const token = authHeader.substring(7).trim();
-
-  if (!token) {
-    const error = new Error('Not authorized. No token provided.');
-    error.statusCode = 401;
-    return next(error);
-  }
-
   try {
+    const token = header.substring(7).trim();
+    if (token.length > 4096) throw new Error('Invalid token');
     const decoded = verifyToken(token);
-
-    if (!decoded || !decoded.id) {
-      const error = new Error('Not authorized. Invalid token.');
-      error.statusCode = 401;
-      return next(error);
+    if (typeof decoded?.id !== 'string' || !/^[a-f0-9]{24}$/i.test(decoded.id) ||
+        !Number.isFinite(decoded.exp)) {
+      throw new Error('Invalid token claims');
     }
-
-    req.user = {
-      id: decoded.id,
-    };
-
-    next();
-  } catch (error) {
-    error.statusCode = 401;
-    error.message = 'Not authorized. Token is invalid or expired.';
-    next(error);
+    req.user = { id: decoded.id.toLowerCase() };
+    return next();
+  } catch {
+    return next(new PublicError('Not authorized. Token is invalid or expired.', 401));
   }
 }
 

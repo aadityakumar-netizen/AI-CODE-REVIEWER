@@ -30,11 +30,11 @@ describe('protect middleware', () => {
   });
 
   test('accepts a valid token and sets req.user', () => {
-    const token = generateToken('user-456');
+    const token = generateToken('507f1f77bcf86cd799439011');
     const req = { headers: { authorization: `Bearer ${token}` } };
     const next = jest.fn();
     protect(req, {}, next);
     expect(next).toHaveBeenCalledWith(); // called with no error
-    expect(req.user).toEqual({ id: 'user-456' });
+    expect(req.user).toEqual({ id: '507f1f77bcf86cd799439011' });
   });
 });

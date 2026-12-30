@@ -18,6 +18,8 @@ async function request(path, options = {}) {
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
       ...options,
+      redirect: 'error',
+      cache: 'no-store',
       headers,
     });
   } catch {

@@ -14,6 +14,7 @@ const Review = require('../src/models/Review');
 const { generateReview } = require('../src/services/aiReviewService');
 const { scope, reserveBucket } = require('../src/services/guestAllowance');
 const { generateToken } = require('../src/utils/token');
+const ReviewError = require('../src/services/reviewError');
 
 const input = { language: 'javascript', sourceCode: 'function add(a, b) { return a - b; }' };
 const findings = {
@@ -125,7 +126,7 @@ test('invalid input or oversize code does not spend quota or invoke AI', async (
 });
 
 test('guest AI failure still charges an attempt, preventing unlimited retries', async () => {
-  generateReview.mockRejectedValueOnce(Object.assign(new Error('Test provider unavailable'), { statusCode: 503 }));
+  generateReview.mockRejectedValueOnce(new ReviewError('The AI service is temporarily unavailable.', 503));
   expect((await guest()).status).toBe(503);
   expect((await request(app).get('/api/guest-reviews/allowance')).body.data.remaining).toBe(2);
 });

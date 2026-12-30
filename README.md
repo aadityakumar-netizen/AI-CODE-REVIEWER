@@ -815,6 +815,16 @@ or secrets without appropriate authorisation.
 
 ---
 
+
+### Production request protection
+
+- Login and registration are bounded by 15 and 5 attempts respectively per network in a 15-minute window. Paid review and suggestion requests share a 20-attempt per-account window, on top of the existing local network ceiling. Repository imports are limited to 15 per account per window. Shared MongoDB counters use atomic increments and keyed hashes rather than storing raw identities; failed reservations return an actionable 503 without starting expensive work. Guest and automatic PR daily quotas remain unchanged.
+- Account JWTs must be signed with HS256, have an expiration and carry a valid account ID. Existing normally issued JWTs remain compatible. New passwords require 15 characters and must fit bcrypt's 72-byte input limit; existing shorter passwords remain accepted for sign-in. Login failures use a uniform message and run bcrypt even for unknown emails.
+- API responses are non-cacheable, internal errors are sanitized, and frontend response headers restrict framing, MIME sniffing and unnecessary browser permissions. Only the production CORS origin and explicitly configured preview origins are accepted.
+- Repository imports use strict GitHub HTTPS URLs, disallow redirects and have a total 15-second upstream deadline.
+
+These controls are defense in depth, not a penetration-test certification. The general API limiter is still per-instance, JWTs remain bearer credentials, and registration still reports duplicate accounts. Monitor provider usage and authentication rates, keep secrets private, and run dependency vulnerability scanning and production load tests separately.
+
 ## Deployment
 
 The frontend and backend can be deployed as separate services.

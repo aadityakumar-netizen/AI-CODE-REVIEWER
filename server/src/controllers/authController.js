@@ -1,62 +1,44 @@
+const bcrypt = require('bcryptjs');
 const User = require('../models/User');
 const { generateToken } = require('../utils/token');
+const PublicError = require('../middleware/publicError');
+
+// Valid bcrypt hash for a fixed dummy password. Always compare for missing users
+// so a missing account does not bypass the expensive password verification step.
+const DUMMY_HASH = '$2b$10$acKTSrswdfAbWw8YAKKSbuyv6gDVVBlccWfwO71VZLxoQvtRIFka6';
+
+function credentials(body, registering = false) {
+  const { email, password } = body || {};
+  if (typeof email !== 'string' || typeof password !== 'string') return null;
+  const normalizedEmail = email.trim().toLowerCase();
+  if (!normalizedEmail || normalizedEmail.length > 254 || (registering && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) ||
+      !password.length || Buffer.byteLength(password, 'utf8') > (registering ? 72 : 1024)) return null;
+  if (registering && [...password].length < 15) return null;
+  return { email: normalizedEmail, password };
+}
 
 async function register(req, res, next) {
+  const input = credentials(req.body, true);
+  if (!input) return next(new PublicError('Enter a valid email and a password of at least 15 characters (up to 72 UTF-8 bytes).', 400));
   try {
-    const { email, password } = req.body;
-
-    if (!email || !password) {
-      const error = new Error('Email and password are required.');
-      error.statusCode = 400;
-      return next(error);
-    }
-
-    const existing = await User.findOne({ email: email.toLowerCase() });
-    if (existing) {
-      const error = new Error('An account with that email already exists.');
-      error.statusCode = 409;
-      return next(error);
-    }
-
-    const user = await User.create({ email, password });
-    const token = generateToken(user._id);
-
-    res.status(201).json({ success: true, data: { email: user.email, token } });
+    const existing = await User.findOne({ email: input.email });
+    if (existing) return next(new PublicError('An account with that email already exists.', 409));
+    const user = await User.create(input);
+    res.status(201).json({ success: true, data: { email: user.email, token: generateToken(user._id) } });
   } catch (error) {
+    if (error.code === 11000) return next(new PublicError('An account with that email already exists.', 409));
     next(error);
   }
 }
 
 async function login(req, res, next) {
+  const input = credentials(req.body);
+  if (!input) return next(new PublicError('Enter a valid email and password.', 400));
   try {
-    const { email, password } = req.body;
-
-    if (!email || !password) {
-      const error = new Error('Email and password are required.');
-      error.statusCode = 400;
-      return next(error);
-    }
-
-    // password has `select: false` on the schema, so it must be
-    // explicitly requested here to compare it.
-    const user = await User.findOne({ email: email.toLowerCase() }).select('+password');
-
-    // Deliberately the SAME error for "no such user" and "wrong
-    // password" — telling an attacker which one is true is a real
-    // information leak (it confirms which emails have accounts).
-    const invalidCredentialsError = () => {
-      const error = new Error('Invalid email or password.');
-      error.statusCode = 401;
-      return error;
-    };
-
-    if (!user) return next(invalidCredentialsError());
-
-    const isMatch = await user.comparePassword(password);
-    if (!isMatch) return next(invalidCredentialsError());
-
-    const token = generateToken(user._id);
-    res.status(200).json({ success: true, data: { email: user.email, token } });
+    const user = await User.findOne({ email: input.email }).select('+password');
+    const isMatch = user ? await user.comparePassword(input.password) : await bcrypt.compare(input.password, DUMMY_HASH);
+    if (!user || !isMatch) return next(new PublicError('Invalid email or password.', 401));
+    res.status(200).json({ success: true, data: { email: user.email, token: generateToken(user._id) } });
   } catch (error) {
     next(error);
   }
@@ -65,17 +47,11 @@ async function login(req, res, next) {
 async function getMe(req, res, next) {
   try {
     const user = await User.findById(req.user.id);
-
-    if (!user) {
-      const error = new Error('User not found.');
-      error.statusCode = 404;
-      return next(error);
-    }
-
+    if (!user) return next(new PublicError('User not found.', 404));
     res.status(200).json({ success: true, data: { email: user.email, id: user._id } });
   } catch (error) {
     next(error);
   }
 }
 
-module.exports = { register, login, getMe };
+module.exports = { register, login, getMe, credentials };
