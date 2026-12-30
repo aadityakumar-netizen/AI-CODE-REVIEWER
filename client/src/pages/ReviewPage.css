@@ -392,3 +392,28 @@
 .workspace-start-actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px; margin-top: 18px; font-size: 13px; }
 .workspace-start-actions .review-button { padding: 9px 13px; }
 .workspace-start-actions a { color: var(--color-accent); }
+
+.draft-suggestion-notice {
+  margin-top: 8px;
+  border: 1px solid #3a6557;
+  background: #21362f;
+  color: #d0efe1;
+  padding: 8px 10px;
+  border-radius: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
+.draft-suggestion-notice button {
+  color: var(--color-text);
+  background: #2c463c;
+  border: 1px solid #567d6d;
+  border-radius: 5px;
+  padding: 6px 9px;
+  font: 500 12px var(--font-sans);
+  cursor: pointer;
+}
+.draft-suggestion-notice button:enabled:hover { border-color: var(--color-accent); }

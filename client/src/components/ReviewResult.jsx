@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { generateSuggestedCode } from '../services/reviewService';
 import { hasIssueLine } from '../utils/issueLines';
 import { reviewInputError } from '../utils/languageMismatch';
@@ -53,7 +53,8 @@ function getScoreLevel(score) {
   return 'very-poor';
 }
 
-function SuggestedCode({ review, suggestion, setSuggestion, onViewComplexity }) {
+function SuggestedCode({ review, suggestion, setSuggestion, onViewComplexity, onUseDraft }) {
+  const navigate = useNavigate();
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState('');
   const [copyStatus, setCopyStatus] = React.useState('Copy code');
@@ -94,7 +95,8 @@ function SuggestedCode({ review, suggestion, setSuggestion, onViewComplexity }) 
         {hasCode && !unchanged && (
           <div className="improved-actions">
             {review.sourceCode && review.sourceCode !== improvedCode && (
-              <CodeComparison review={review} improvedCode={improvedCode} copyCode={copyCode} copyStatus={copyStatus} />
+              <CodeComparison review={review} improvedCode={improvedCode} copyCode={copyCode} copyStatus={copyStatus}
+                replacesDraft={Boolean(onUseDraft)} onUseDraft={code => onUseDraft ? onUseDraft(code, suggestion) : navigate('/', { state: { language: review.language, sourceCode: code } })} />
             )}
             <button type="button" onClick={copyCode}>{copyStatus}</button>
           </div>
@@ -251,12 +253,12 @@ function AnalysisOverview({ review }) {
   );
 }
 
-function ReviewResult({ review, onJump }) {
+function ReviewResult({ review, onJump, onUseDraft }) {
   // Keep a newly generated suggestion and its estimates tied to one review.
-  return <ReviewContent key={review._id} review={review} onJump={onJump} />;
+  return <ReviewContent key={review._id} review={review} onJump={onJump} onUseDraft={onUseDraft} />;
 }
 
-function ReviewContent({ review, onJump }) {
+function ReviewContent({ review, onJump, onUseDraft }) {
   const [suggestion, setSuggestion] = React.useState(null);
   const [activeTab, setActiveTab] = React.useState(() => initialReviewTab(review.issues));
   const [savedTarget, setSavedTarget] = React.useState(null);
@@ -366,7 +368,7 @@ function ReviewContent({ review, onJump }) {
           <ComplexityAnalysis review={review} suggestion={suggestion || review} />
         </div>
         <div role="tabpanel" className="result-panel" id={`${id}-panel-suggested`} aria-labelledby={`${id}-tab-suggested`} hidden={activeTab !== 'suggested'} tabIndex={0}>
-          <SuggestedCode review={review} suggestion={suggestion} setSuggestion={setSuggestion} onViewComplexity={() => selectTab('complexity', true)} />
+          <SuggestedCode review={review} suggestion={suggestion} setSuggestion={setSuggestion} onViewComplexity={() => selectTab('complexity', true)} onUseDraft={onUseDraft} />
         </div>
       </div>
     </div>
