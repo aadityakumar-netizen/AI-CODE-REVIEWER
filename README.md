@@ -94,12 +94,21 @@ code editing experience.
 ### Suggested Code Generation
 
 - AI-generated improved code.
-- Side-by-side code comparison.
+- Side-by-side and inline code comparison with selectable change blocks.
+- Preview, copy, or explicitly load selected changes into the editor.
+- Restore the original draft before making further edits or reviewing again.
 - One-click code copying.
 - On-demand generation when suggested code is unavailable.
 - Suggested code generation from saved review history.
 - Automatic retry for supported generation failures.
 - Targeted improvements for larger source files.
+
+### Exportable Review Reports
+
+- Download PDF or Markdown reports from fresh reviews (including guest mode) and saved History reviews.
+- Includes recorded quality scores, severity-prioritized findings, rule/AI sources, recommendations, and available complexity estimates.
+- Original code and the full AI suggestion are separate, opt-in attachments. Review text can still contain sensitive details; verify before sharing.
+- Reports are assembled locally in the browser (PDF libraries and fonts load only when needed), without extra AI requests or database writes. A native Print / Save PDF fallback is available when the bundled fonts cannot render particular characters.
 
 ### Interactive Code Editor
 
@@ -881,7 +890,6 @@ Potential improvements planned for future development:
 - Additional programming language support.
 - Multi-file and repository-level code analysis.
 - GitHub pull request review integration.
-- Downloadable code review reports.
 - Advanced static analysis integration.
 - Customisable code quality rules.
 - Historical code quality trends.
