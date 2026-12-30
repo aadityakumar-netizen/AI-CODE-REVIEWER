@@ -44,6 +44,8 @@ function ReviewWorkspace({ guest }) {
   const [draftError, setDraftError] = useState('');
   const [pendingDraft, setPendingDraft] = useState(null);
   const [expanded, setExpanded] = useState(false);
+  const [beforeSuggestion, setBeforeSuggestion] = useState(null);
+  const restoreDraftButton = useRef(null);
 
   useEffect(() => {
     if (!expanded) return;
@@ -120,12 +122,42 @@ function ReviewWorkspace({ guest }) {
     (!guest || (allowance?.available && !refreshingAllowance));
 
   function updateDraft(nextLanguage, nextCode) {
+    setBeforeSuggestion(null);
     setLanguage(nextLanguage);
     setSourceCode(nextCode);
     setIssueTarget(null);
     setDraftError('');
     setReview(null);
     setStatus('idle');
+  }
+
+  function useSuggestedDraft(code, generatedSuggestion) {
+    if (!review || review.sourceCode !== sourceCode || review.language !== language ||
+        draftBusy || pendingDraft || code === sourceCode || !code.trim()) return;
+    // Retain an on-demand suggestion in the undo snapshot as well, so
+    // restoring the previous report does not require another request.
+    const previousReview = generatedSuggestion ? {
+      ...review,
+      improvedCode: generatedSuggestion.improvedCode,
+      reviewMode: generatedSuggestion.reviewMode,
+      skippedEdits: generatedSuggestion.skippedEdits,
+      suggestedComplexity: generatedSuggestion.suggestedComplexity,
+    } : review;
+    const previous = { sourceCode, language, review: previousReview };
+    updateDraft(language, code);
+    setBeforeSuggestion(previous);
+    requestAnimationFrame(() => {
+      editorShell.current?.scrollIntoView({ block: 'start' });
+      restoreDraftButton.current?.focus({ preventScroll: true });
+    });
+  }
+
+  function restoreOriginalDraft() {
+    if (!beforeSuggestion || draftBusy || pendingDraft) return;
+    const previous = beforeSuggestion;
+    updateDraft(previous.language, previous.sourceCode);
+    setReview(previous.review);
+    requestAnimationFrame(() => expandButton.current?.focus({ preventScroll: true }));
   }
 
   function applyDraft(draft) {
@@ -180,6 +212,7 @@ function ReviewWorkspace({ guest }) {
     if (!canReview || submitLock.current || importLock.current) return;
 
     submitLock.current = true;
+    setBeforeSuggestion(null);
     setExpanded(false);
     setStatus('loading');
     setError('');
@@ -288,6 +321,7 @@ function ReviewWorkspace({ guest }) {
                 </button>
               </div>
               {draftFile && <div className="draft-file-name" title={draftFile}>{draftRepository ? <><span>GitHub: </span><strong>{draftRepository}</strong><span> / </span></> : 'File: '}<strong>{draftFile}</strong></div>}
+              {beforeSuggestion && <div className="draft-suggestion-notice" role="status"><span>Selected changes loaded. Review again when ready.</span><button type="button" ref={restoreDraftButton} disabled={draftBusy || Boolean(pendingDraft)} onClick={restoreOriginalDraft}>Restore original draft</button></div>}
               {draftError && <p className="draft-import-error" role="alert">{draftError}</p>}
               {pendingDraft && (
                 <div className="draft-confirm" role="group" aria-label="Confirm draft replacement">
@@ -335,7 +369,7 @@ function ReviewWorkspace({ guest }) {
         <section className="workspace-results" ref={resultsRef} tabIndex={-1} aria-label="Review results">
           {review ? (
             <>
-              <ReviewResult review={review} onJump={setIssueTarget} />
+              <ReviewResult review={review} onJump={setIssueTarget} onUseDraft={useSuggestedDraft} />
               {guest && <p className="guest-result-note">This review is temporary. <Link to="/register">Create an account</Link> to save future reviews, access History and unlock on-demand suggested code.</p>}
             </>
           ) : (
