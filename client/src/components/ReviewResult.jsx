@@ -7,6 +7,7 @@ import { getReviewSources, filterReviewIssues } from '../utils/reviewSources';
 import { REVIEW_TABS, initialReviewTab, nextReviewTab } from '../utils/reviewTabs';
 import CodeEditor from './CodeEditor';
 import CodeComparison from './CodeComparison';
+import ReportExport from './ReportExport';
 import ComplexityAnalysis from './ComplexityAnalysis';
 import './ReviewResult.css';
 
@@ -288,9 +289,12 @@ function ReviewContent({ review, onJump, onUseDraft }) {
     <div className="review-result">
       <div className="result-header">
         <h2>Review results</h2>
-        {meta && <span className="result-engine">
-          {hybrid ? meta.status === 'partial' ? 'Partial hybrid review' : 'Hybrid review' : 'AI review'}
-        </span>}
+        <div className="result-header-actions">
+          {meta && <span className="result-engine">
+            {hybrid ? meta.status === 'partial' ? 'Partial hybrid review' : 'Hybrid review' : 'AI review'}
+          </span>}
+          <ReportExport review={review} suggestion={suggestion} />
+        </div>
       </div>
 
       <div className="result-metrics">
