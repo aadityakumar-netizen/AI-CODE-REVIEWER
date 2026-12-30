@@ -21,6 +21,7 @@ function ReviewPage() {
 function ReviewWorkspace({ guest }) {
   const location = useLocation();
   const [draftFile, setDraftFile] = useState(location.state?.githubFile || '');
+  const [draftRepository, setDraftRepository] = useState(location.state?.githubRepository || '');
   const [language, setLanguage] = useState(location.state?.language || 'javascript');
   const [sourceCode, setSourceCode] = useState(location.state?.sourceCode || '');
   const [status, setStatus] = useState('idle'); // idle | loading | error
@@ -130,6 +131,7 @@ function ReviewWorkspace({ guest }) {
   function applyDraft(draft) {
     updateDraft(draft.language, draft.sourceCode);
     setDraftFile(draft.fileName || '');
+    setDraftRepository('');
     setPendingDraft(null);
   }
 
@@ -285,7 +287,7 @@ function ReviewWorkspace({ guest }) {
                   {expanded ? 'Exit full screen' : 'Full screen'}
                 </button>
               </div>
-              {draftFile && <div className="draft-file-name" title={draftFile}>File: <strong>{draftFile}</strong></div>}
+              {draftFile && <div className="draft-file-name" title={draftFile}>{draftRepository ? <><span>GitHub: </span><strong>{draftRepository}</strong><span> / </span></> : 'File: '}<strong>{draftFile}</strong></div>}
               {draftError && <p className="draft-import-error" role="alert">{draftError}</p>}
               {pendingDraft && (
                 <div className="draft-confirm" role="group" aria-label="Confirm draft replacement">
@@ -360,7 +362,11 @@ function ReviewWorkspace({ guest }) {
                     <rect x="9" y="5" width="30" height="38" rx="5" /><path d="M16 15h16m-16 8h12m-12 8h7" /><path d="m30 31 3 3 6-7" />
                   </svg>
                   <h3>No review yet</h3>
-                  <p>Submit your code to see actionable findings, a quality score, complexity estimates and suggested code.</p>
+                  <p>{hasInput ? 'Submit your code to see actionable findings, a quality score, complexity estimates and suggested code.' : 'Paste or upload a snippet, or try a sample to see how code review works.'}</p>
+                  {!sourceCode.length && <div className="workspace-start-actions">
+                    <button type="button" className="review-button" onClick={() => offerDraft({ kind: 'sample', language, sourceCode: sampleFor(language) })}>Try a sample</button>
+                    <Link to="/github">Import from GitHub</Link>
+                  </div>}
                 </div>
               )}
             </div>

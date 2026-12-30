@@ -22,12 +22,12 @@ function App() {
 
           <Route path="/" element={<ReviewPage />} />
           <Route path="/vscode" element={<VSCodePage />} />
+          <Route path="/github" element={<GitHubPage />} />
 
           {/* Protected routes */}
           <Route element={<ProtectedRoute />}>
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/history" element={<HistoryPage />} />
-            <Route path="/github" element={<GitHubPage />} />
           </Route>
         </Routes>
       </Layout>
