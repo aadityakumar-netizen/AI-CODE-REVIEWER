@@ -8,7 +8,8 @@
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
     "test": "jest",
-    "benchmark:static": "node scripts/benchmark-static.js"
+    "benchmark:static": "node scripts/benchmark-static.js",
+    "benchmark:ai": "node scripts/benchmark-ai.js"
   },
   "keywords": [
     "nodejs",

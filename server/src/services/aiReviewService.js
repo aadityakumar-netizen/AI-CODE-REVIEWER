@@ -10,6 +10,7 @@ const normalizeComplexity = require('../utils/normalizeComplexity');
 const { withComparison, recoverSuggestion } = require('./suggestionComparison');
 const buildImprovedCode = require('../utils/buildImprovedCode');
 const { analyzeStatic, mergeFindings } = require('./staticAnalysis');
+const { prepareAIFindings } = require('./findingEvidence');
 const {
   calculateScoreBreakdown,
   calculateFinalScore,
@@ -45,7 +46,7 @@ function readFindingsPrefix(raw) {
   return null;
 }
 
-function parseReview(rawResponse, sourceCode, language, mode, analysis) {
+function parseReview(rawResponse, sourceCode, language, mode, analysis, findingsOnly = false) {
   let output;
   try {
     output = extractJson(rawResponse);
@@ -62,19 +63,17 @@ function parseReview(rawResponse, sourceCode, language, mode, analysis) {
 
   // A malformed response must not silently turn into a perfect review.
   if (!Array.isArray(output?.issues) || output.issues.some(issue => !issue ||
+      !['bug','security','performance','style'].includes(issue.type) ||
+      !['low','medium','high','critical'].includes(issue.severity) ||
       !['title', 'explanation', 'suggestion'].every(key =>
         typeof issue[key] === 'string' && issue[key].trim()))) {
     throw new ReviewError('The AI returned incomplete findings. Please retry.', 502, true);
   }
 
-  const lines = sourceCode.split(/\r\n?|\n/).length;
-  // Only the server can mark findings as static. Never trust provenance,
-  // rule IDs or other arbitrary properties supplied by the AI provider.
-  const aiIssues = output.issues.map(({ type, severity, line, title, explanation, suggestion }) => ({
-    source: 'ai', type, severity,
-    line: Number.isInteger(line) && line >= 1 && line <= lines ? line : null,
-    title, explanation, suggestion,
-  }));
+  // Match model-quoted evidence to source; never trust provider locations,
+  // provenance, rule IDs or arbitrary fields. Unlocalized findings remain
+  // advisory, without a misleading editor marker or PR inline location.
+  const aiIssues = prepareAIFindings(sourceCode, output.issues);
   const scoreBreakdown = calculateScoreBreakdown({ sourceCode, issues: aiIssues, findingsOnly: true });
   const review = {
     summary: typeof output.summary === 'string' && output.summary.trim()
@@ -103,25 +102,28 @@ function parseReview(rawResponse, sourceCode, language, mode, analysis) {
   review.scoreBreakdown = calculateScoreBreakdown({ sourceCode, issues, findingsOnly: hybrid });
   review.score = calculateFinalScore(review.scoreBreakdown);
   if (typeof output.summary !== 'string' || !output.summary.trim()) review.summary = buildFallbackSummary(issues);
+  else if (hybrid && staticIssues.length && !aiIssues.length) review.summary = buildFallbackSummary(issues);
 
+  // The automatic PR route only posts findings, not proposed code.
+  if (findingsOnly) return review;
   if (mode === 'full') {
     const code = output.improvedCode || buildImprovedCode({ sourceCode, issues });
-    if (isUsable(code, sourceCode, language)) review.improvedCode = code;
+    if (isUsable(code, sourceCode, language, analysis)) review.improvedCode = code;
     // A local fallback was never analyzed by the provider.
     if (!output.improvedCode) return review;
   } else {
-    const edits = applySuggestedEdits(sourceCode, output.edits, language);
+    const edits = applySuggestedEdits(sourceCode, output.edits, language, false, analysis);
     if (edits) Object.assign(review, edits);
   }
   return withComparison(review, review.complexity, output.suggestedComplexity);
 }
 
 async function generateReview({ language, sourceCode, singleAttempt = false, changedLines }, provider = getAIProvider()) {
-  const analysis = analyzeStatic(language, sourceCode);
+  const analysis = analyzeStatic(language, sourceCode, { changedLines });
   async function requestReview(mode, timeoutMs) {
     const prompt = buildReviewPrompt({ language, sourceCode, mode, staticAnalysis: analysis, changedLines });
     const raw = await provider.complete(prompt, { mode, timeoutMs });
-    return parseReview(raw, sourceCode, language, mode, analysis);
+    return parseReview(raw, sourceCode, language, mode, analysis, Boolean(changedLines));
   }
 
   let review;

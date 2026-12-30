@@ -3,10 +3,11 @@ const fixtures = require('./fixtures/static-analysis.json');
 const { generateReview } = require('../src/services/aiReviewService');
 const Review = require('../src/models/Review');
 
-test.each(fixtures)('benchmark: $id', ({ language, sourceCode, expectedRules }) => {
+test.each(fixtures)('benchmark: $id', ({ language, sourceCode, expectedRules, expectedFindings }) => {
   const result = analyzeStatic(language, sourceCode);
   expect(result.status).toBe('completed');
   expect(new Set(result.issues.map(issue => issue.ruleId))).toEqual(new Set(expectedRules));
+  if (expectedFindings) expect(result.issues.map(({ruleId,line,column}) => ({ruleId,line,column}))).toEqual(expectedFindings);
   for (const issue of result.issues) expect(issue).toMatchObject({ source: 'static', line: expect.any(Number), column: expect.any(Number) });
 });
 
@@ -31,8 +32,8 @@ test('review merges verified static and independent AI findings, not AI provenan
     summary: 'Dynamic execution and a possible missing return.', strengths: [],
     improvedCode: 'function run(input) { return JSON.parse(input); }',
     issues: [
-      { source:'static', ruleId:'made-up', line:1, type:'security',severity:'high',title:'Unsafe eval',explanation:'eval can cause code injection.',suggestion:'Do not use eval.' },
-      { source:'static',ruleId:'fake',line:2,type:'bug',severity:'medium',title:'Missing return',explanation:'An independent contextual issue.',suggestion:'Return a value.' },
+      { source:'static', ruleId:'made-up', line:1, evidence:'eval(input)', type:'security',severity:'high',title:'Unsafe eval',explanation:'eval can cause code injection.',suggestion:'Do not use eval.' },
+      { source:'static',ruleId:'fake',line:2,evidence:'function empty()',type:'bug',severity:'medium',title:'Missing return',explanation:'An independent contextual issue.',suggestion:'Return a value.' },
     ],
   })) };
   const sourceCode = 'function run(input) { return eval(input); }\nfunction empty() {}';
@@ -99,8 +100,8 @@ test('Python findings use original CRLF line/column and do not analyze incomplet
 test('Python hybrid review shares rule context, deduplicates AI and persists the engine metadata', async () => {
   const provider = { complete: jest.fn().mockResolvedValue(JSON.stringify({
     summary:'The default list is shared.', strengths:[], improvedCode:'',
-    issues:[{line:1,type:'bug',severity:'high',title:'Mutable default',explanation:'Mutable default argument shared across calls.',suggestion:'Use None.'},
-      {line:2,type:'bug',severity:'medium',title:'Wrong operation',explanation:'The function does not add anything.',suggestion:'Add the item.'}],
+    issues:[{line:1,evidence:'items=[]',type:'bug',severity:'high',title:'Mutable default',explanation:'Mutable default argument shared across calls.',suggestion:'Use None.'},
+      {line:2,evidence:'return items',type:'bug',severity:'medium',title:'Wrong operation',explanation:'The function does not add anything.',suggestion:'Add the item.'}],
   })) };
   const sourceCode = 'def add(item, items=[]):\n    return items';
   const response = await generateReview({language:'python',sourceCode,singleAttempt:true},provider);

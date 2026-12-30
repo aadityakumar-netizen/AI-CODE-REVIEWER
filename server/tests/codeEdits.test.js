@@ -6,7 +6,7 @@ const ReviewError = require('../src/services/reviewError');
 const language = 'typescript';
 const sourceCode = '// worker\r\n'.repeat(203) + '  const limit = 20;\r\n' + '// footer\r\n'.repeat(16);
 const issues = [{
-  type: 'bug', severity: 'high', line: 204, title: 'Size limit',
+  type: 'bug', severity: 'high', line: 204, evidence: 'const limit = 20;', title: 'Size limit',
   explanation: 'The configured limit is incorrect.', suggestion: 'Use a limit of 10.',
 }];
 const review = { language, sourceCode, issues };
@@ -81,14 +81,14 @@ test('numbered fallback for big files verifies both lines and preserves the rest
 
 test('a malformed first review can recover findings and code in the same second call', async () => {
   const provider = mock('{"summary":', result([first]));
-  expect(await generateReview(review, provider)).toMatchObject({ improvedCode: fixed, issues });
+  expect(await generateReview(review, provider)).toMatchObject({ improvedCode: fixed, issues: issues.map(({evidence,...issue}) => issue) });
   expect(modes(provider)).toEqual(['edits', 'findings']);
 });
 
 test('preserves the report when a code retry hits a quota or returns unchanged code', async () => {
   for (const second of [new ReviewError('quota', 429), block(sourceCode)]) {
     const provider = mock(result([]), second);
-    expect(await generateReview(review, provider)).toMatchObject({ improvedCode: '', issues });
+    expect(await generateReview(review, provider)).toMatchObject({ improvedCode: '', issues: issues.map(({evidence,...issue}) => issue) });
     expect(provider.complete).toHaveBeenCalledTimes(2);
   }
 });

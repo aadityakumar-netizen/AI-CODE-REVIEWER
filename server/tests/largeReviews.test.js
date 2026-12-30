@@ -16,7 +16,7 @@ const scheduler = {
 const findings = {
   summary: 'The provided C++ code implements a scheduler.',
   issues: [{
-    type: 'bug', severity: 'high', line: 2002, title: 'No workers',
+    type: 'bug', severity: 'high', line: 2002, evidence: 'worker_count() { return 0; }', title: 'No workers',
     explanation: 'The worker count is zero.', suggestion: 'Create at least one worker.',
   }],
   strengths: ['Straightforward task definitions.'],
@@ -56,6 +56,7 @@ test('submits all 2,002 lines once and reconstructs the suggested file without d
   const result = await generateReview(scheduler, gemini);
   expect(global.fetch).toHaveBeenCalledTimes(1);
   const { contents, generationConfig } = request(0);
+  expect(generationConfig.responseJsonSchema.properties.issues.items.required).toContain('evidence');
   expect(contents[0].parts[0].text.endsWith(scheduler.sourceCode)).toBe(true);
   expect(contents[0].parts[0].text).not.toContain('return the original source code unchanged');
   expect(generationConfig.responseJsonSchema.required).toContain('edits');
@@ -89,7 +90,7 @@ test('malformed code preserves complete findings even when the second request fa
   const broken = JSON.stringify(findings).slice(0, -1) + ', "edits": [{"before":"std::cout << "start"';
   global.fetch.mockResolvedValueOnce(answer(broken)).mockResolvedValueOnce(answer({ edits: [] }));
   const result = await generateReview(scheduler, gemini);
-  expect(result).toMatchObject({ ...findings, reviewMode: 'findings', improvedCode: '' });
+  expect(result).toMatchObject({ ...findings, issues: findings.issues.map(({evidence, ...issue}) => issue), reviewMode: 'findings', improvedCode: '' });
   expect(global.fetch).toHaveBeenCalledTimes(2);
 });
 
@@ -105,7 +106,7 @@ test.each([
   expect(global.fetch).toHaveBeenCalledTimes(2);
   expect(request(1).contents[0].parts[0].text.endsWith(scheduler.sourceCode)).toBe(true);
   expect(request(1).generationConfig.responseJsonSchema.required).toEqual(['summary', 'issues', 'strengths', 'complexity', 'edits', 'suggestedComplexity']);
-  expect(review).toMatchObject({ ...findings, improvedCode: '', reviewMode: 'findings' });
+  expect(review).toMatchObject({ ...findings, issues: findings.issues.map(({evidence, ...issue}) => issue), improvedCode: '', reviewMode: 'findings' });
 });
 
 test('retries a broken response to a short but complex snippet without a rewrite', async () => {

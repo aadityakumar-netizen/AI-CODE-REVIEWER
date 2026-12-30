@@ -31,7 +31,11 @@ function formatMessage(message, lineCount) {
   return { source: 'static', ruleId: message.ruleId, type, severity, line, column, title, explanation, suggestion };
 }
 
-function analyzeStatic(language, sourceCode) {
+function analyzeStatic(language, sourceCode, { changedLines } = {}) {
+  const changed = Array.isArray(changedLines) && changedLines.length ? new Set(changedLines) : null;
+  // PR review evaluates the full syntax tree, but prioritizes findings on
+  // changed lines BEFORE capping the returned report.
+  const inScope = list => changed ? list.filter(issue => changed.has(issue.line)) : list;
   const status = (state, reason, issues = [], totalFindings = 0) => ({
     engine: Object.hasOwn(ENGINES, language) ? ENGINES[language] : null,
     status: state,
@@ -50,7 +54,7 @@ function analyzeStatic(language, sourceCode) {
   try {
     if (language === 'python') {
       const { partial, findings } = require('./python')(sourceCode);
-      const unique = Array.from(new Map(sortFindings(findings).map(issue => [`${issue.ruleId}:${issue.line}:${issue.column}`, issue])).values());
+      const unique = Array.from(new Map(sortFindings(inScope(findings)).map(issue => [`${issue.ruleId}:${issue.line}:${issue.column}`, issue])).values());
       return status(partial ? 'partial' : 'completed', partial
         ? 'The Python parser could not analyze all rules. This may be an incomplete snippet.' : null,
       unique.slice(0, MAX_FINDINGS), unique.length);
@@ -92,7 +96,7 @@ function analyzeStatic(language, sourceCode) {
     }
     const fatal = messages.some(message => message.fatal);
     const lineCount = sourceCode.split(/\r\n?|\n/).length;
-    const findings = sortFindings(messages.map(message => formatMessage(message, lineCount)).filter(Boolean));
+    const findings = sortFindings(inScope(messages.map(message => formatMessage(message, lineCount)).filter(Boolean)));
     const unique = Array.from(new Map(findings.map(issue => [`${issue.ruleId}:${issue.line}:${issue.column}`, issue])).values());
     return status(fatal ? 'partial' : 'completed', fatal
       ? 'The parser could not analyze all rules. This may be an incomplete snippet.' : null, unique.slice(0, MAX_FINDINGS), unique.length);
@@ -105,11 +109,11 @@ function analyzeStatic(language, sourceCode) {
 function mergeFindings(staticIssues, aiIssues) {
   const independent = aiIssues.filter(ai => !staticIssues.some(finding => {
     if (ai.line !== finding.line || ai.line === null) return false;
-    // A conditional Python syntax risk is not proof of exploitability.
-    // Preserve a more severe contextual finding rather than silently
-    // suppressing it behind the conservative rule.
-    if (finding.ruleId === 'py-dynamic-execution' && PRIORITY[ai.severity] > PRIORITY[finding.severity]) return false;
-    const text = `${ai.title} ${ai.explanation}`.toLowerCase();
+    // Never suppress a more severe or differently categorized contextual
+    // finding. Require the title itself to identify the same rule; mentioning
+    // a keyword in a separate issue's explanation isn't enough.
+    if (ai.type !== finding.type || PRIORITY[ai.severity] > PRIORITY[finding.severity]) return false;
+    const text = String(ai.title || '').toLowerCase();
     return finding.ruleId === 'parse-error'
       ? /syntax error|invalid syntax|parse error|could not be parsed/.test(text)
       : ALL_RULES[finding.ruleId]?.matching.test(text);

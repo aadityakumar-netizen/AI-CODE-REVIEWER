@@ -181,6 +181,7 @@ function ReviewIssues({ review, onJump, savedTarget }) {
           ))}
         </div>}
       </div>
+      {issues.some(issue => issue.source === 'ai' && issue.evidenceStatus) && <p className="finding-evidence-note">Location checks match AI-quoted text to your source, not the validity of the finding. Findings without a verified location remain advisory and count toward the score.</p>}
       {savedTarget && (
         <CodeEditor
           value={review.sourceCode}
@@ -213,6 +214,8 @@ function ReviewIssues({ review, onJump, savedTarget }) {
                 {issue.source === 'static' ? 'Static' : 'AI'}
               </span>}
               {issue.ruleId && <span className="finding-rule">{issue.ruleId}</span>}
+              {issue.source === 'ai' && issue.evidenceStatus === 'matched' && <span className="finding-evidence evidence-matched" title="The quoted source matches this location; the finding itself still needs review.">Location matched</span>}
+              {issue.source === 'ai' && issue.evidenceStatus === 'unverified' && <span className="finding-evidence evidence-unverified" title="The AI could not provide an exact, uniquely located source fragment.">Location unverified</span>}
               {linked && (
                 <span className="issue-line">
                   Go to line {issue.line}

@@ -66,13 +66,15 @@ async function reviewPullFile(req, res) {
       singleAttempt: true, changedLines: input.changedLines });
     const changed = new Set(input.changedLines);
     const issues = result.issues.filter(issue => changed.has(issue.line)).slice(0, 12);
+    const meta = result.staticAnalysis;
+    const cappedStatic = meta?.truncated ? Math.max(0, (meta.totalFindings || 0) - (meta.reportedFindings || 0)) : 0;
     await PrIntegration.updateOne({ _id: integration._id, tokenHash: policy.tokenHash(token) }, { $set: { lastUsedAt: new Date() } });
     return res.json({ success: true, data: {
       analysis: result.staticAnalysis?.status || 'unavailable',
       issues: issues.map(({ source, ruleId, line, title, severity, type, explanation, suggestion }) => ({
         source, ruleId, line, title, severity, type, explanation, suggestion,
       })),
-      omittedFindings: result.issues.length - issues.length,
+      omittedFindings: result.issues.length - issues.length + cappedStatic,
     } });
   } catch {
     // Do not log submitted source, token hashes, or raw provider errors.

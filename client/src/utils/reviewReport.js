@@ -46,6 +46,7 @@ function makeFinding(issue, index) {
     severity, type: capitalize(label(issue.type)), index,
     source: issue.source === 'static' ? 'Static analysis' : issue.source === 'ai' ? 'AI' : 'Not recorded',
     location, rule: label(issue.ruleId),
+    evidence: issue.source === 'ai' && issue.evidenceStatus === 'matched' ? 'Source location matched; finding remains advisory' : issue.source === 'ai' && issue.evidenceStatus === 'unverified' ? 'Source location could not be verified' : '',
     explanation: label(issue.explanation) || 'Not recorded',
     recommendation: label(issue.suggestion) || 'Not recorded',
   };
@@ -155,6 +156,7 @@ export function findingDetails(block) {
   return [
     ['Severity', block.severity], ['Category', block.type], ['Source', block.source], ['Location', block.location],
     ...(block.rule ? [['Rule', block.rule]] : []),
+    ...(block.evidence ? [['Evidence check', block.evidence]] : []),
     ['Explanation', block.explanation], ['Recommendation', block.recommendation],
   ];
 }

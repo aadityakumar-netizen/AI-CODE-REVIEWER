@@ -91,9 +91,9 @@ ${comparisonRules}
 Issue rules:
 - Use type: bug, security, performance, or style.
 - Use severity: low, medium, high, or critical.
-- Use a line number when identifiable; otherwise use null.
+- Use the original 1-based line number and an exact, contiguous fragment of that line as evidence (4–240 characters, no line prefix, no ellipses, no newlines). Copy the relevant code verbatim; never guess the line or fabricate evidence. If the issue cannot be localized, use null for both line and evidence. Do not quote secrets as evidence; use a nearby non-secret fragment or null.
 - Every issue must cite concrete evidence in the submitted code and include a practical suggestion.
-- Do not manufacture issues just to make the review look detailed.
+- Do not manufacture issues just to make the review look detailed. Do not emit duplicate findings. When the code is only a fragment, describe uncertainty (for example, unknown callers or external dependencies) rather than asserting a vulnerability or bug without evidence.
 - Use the original 1-based line numbers. Never claim a fix is applied to the user's file.
 - List at most ${mode === 'findings' ? 4 : 8} distinct issues and 3 strengths. Keep each explanation and suggestion to one concise sentence.
 
@@ -109,6 +109,7 @@ Required structure:
       "type": "bug | security | performance | style",
       "severity": "low | medium | high | critical",
       "line": null,
+      "evidence": "exact source fragment on the stated line or null",
       "title": "short title",
       "explanation": "specific evidence-based explanation",
       "suggestion": "specific improvement"
