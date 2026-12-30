@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { authDestination } from '../utils/githubInput';
 import './AuthPage.css';
 
 function LoginPage() {
@@ -15,8 +16,9 @@ function LoginPage() {
   const [status, setStatus] = useState('idle');
   const [error, setError] = useState('');
 
+  const destination = authDestination(location.state?.from);
   if (isAuthenticated) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={destination} replace />;
   }
 
   async function handleSubmit(event) {
@@ -28,7 +30,6 @@ function LoginPage() {
     try {
       await login(email.trim(), password);
 
-      const destination = location.state?.from || '/';
       navigate(destination, { replace: true });
     } catch (err) {
       setError(err.message);
@@ -91,7 +92,7 @@ function LoginPage() {
 
         <p className="auth-switch">
           Don't have an account?{' '}
-          <Link to="/register">Create one</Link>
+          <Link to="/register" state={{ from: destination }}>Create one</Link>
         </p>
         <p className="auth-switch"><Link to="/">Try a guest review</Link></p>
       </div>

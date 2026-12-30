@@ -9,6 +9,7 @@ import './Layout.css';
 
 const PUBLIC_LINKS = [
   { to: '/', label: 'Review' },
+  { to: '/github', label: 'GitHub' },
   { to: '/vscode', label: 'VS Code' },
 ];
 const ACCOUNT_LINKS = [
@@ -100,7 +101,7 @@ function Layout({ children }) {
   const navigate = useNavigate();
   const location = useLocation();
   const widthClass = location.pathname === '/' ? ' layout-review'
-    : ['/history', '/dashboard'].includes(location.pathname) ? ' layout-wide' : '';
+    : ['/history', '/dashboard', '/github'].includes(location.pathname) ? ' layout-wide' : '';
 
   useEffect(() => startHealthMonitor(checkHealth, setBackendStatus), []);
 

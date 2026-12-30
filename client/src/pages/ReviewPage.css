@@ -388,3 +388,7 @@
   .draft-tool-row button { padding: 7px 8px; }
   .draft-tool-row .draft-expand { margin-left: 0; }
 }
+
+.workspace-start-actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px; margin-top: 18px; font-size: 13px; }
+.workspace-start-actions .review-button { padding: 9px 13px; }
+.workspace-start-actions a { color: var(--color-accent); }
