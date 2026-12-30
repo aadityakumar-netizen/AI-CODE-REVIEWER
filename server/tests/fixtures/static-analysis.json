@@ -382,5 +382,186 @@
     "language": "python",
     "sourceCode": "def f(x):\n    if x is None:\n        return []\n    return [i for i in x]",
     "expectedRules": []
+  },
+  {
+    "id": "js-optional-chain-call",
+    "language": "javascript",
+    "sourceCode": "const result = (data?.method)();",
+    "expectedRules": [
+      "no-unsafe-optional-chaining"
+    ],
+    "expectedFindings": [
+      {
+        "ruleId": "no-unsafe-optional-chaining",
+        "line": 1,
+        "column": 17
+      }
+    ]
+  },
+  {
+    "id": "js-optional-chain-safe",
+    "language": "javascript",
+    "sourceCode": "const result = data?.method?.();",
+    "expectedRules": [],
+    "expectedFindings": []
+  },
+  {
+    "id": "js-math-call",
+    "language": "javascript",
+    "sourceCode": "const result = Math();",
+    "expectedRules": [
+      "no-obj-calls"
+    ],
+    "expectedFindings": [
+      {
+        "ruleId": "no-obj-calls",
+        "line": 1,
+        "column": 16
+      }
+    ]
+  },
+  {
+    "id": "js-math-method",
+    "language": "javascript",
+    "sourceCode": "const result = Math.max(1, 2);",
+    "expectedRules": [],
+    "expectedFindings": []
+  },
+  {
+    "id": "js-getter-missing-return",
+    "language": "javascript",
+    "sourceCode": "const o = { get value() { if (ready) return 1; } };",
+    "expectedRules": [
+      "getter-return"
+    ],
+    "expectedFindings": [
+      {
+        "ruleId": "getter-return",
+        "line": 1,
+        "column": 13
+      }
+    ]
+  },
+  {
+    "id": "js-getter-complete",
+    "language": "javascript",
+    "sourceCode": "const o = { get value() { if (ready) return 1; return 0; } };",
+    "expectedRules": [],
+    "expectedFindings": []
+  },
+  {
+    "id": "js-setter-ignored-return",
+    "language": "javascript",
+    "sourceCode": "const o = { set value(x) { return x; } };",
+    "expectedRules": [
+      "no-setter-return"
+    ],
+    "expectedFindings": [
+      {
+        "ruleId": "no-setter-return",
+        "line": 1,
+        "column": 28
+      }
+    ]
+  },
+  {
+    "id": "js-setter-safe",
+    "language": "javascript",
+    "sourceCode": "const o = { set value(x) { this.inner = x; } };",
+    "expectedRules": [],
+    "expectedFindings": []
+  },
+  {
+    "id": "js-regex-invalid",
+    "language": "javascript",
+    "sourceCode": "const r = new RegExp(\"[\");",
+    "expectedRules": [
+      "no-invalid-regexp"
+    ],
+    "expectedFindings": [
+      {
+        "ruleId": "no-invalid-regexp",
+        "line": 1,
+        "column": 11
+      }
+    ]
+  },
+  {
+    "id": "js-regex-valid",
+    "language": "javascript",
+    "sourceCode": "const r = new RegExp(\"[a-z]+\");",
+    "expectedRules": [],
+    "expectedFindings": []
+  },
+  {
+    "id": "js-repeated-branch",
+    "language": "javascript",
+    "sourceCode": "if (ready) start(); else if (ready) stop();",
+    "expectedRules": [
+      "no-dupe-else-if"
+    ],
+    "expectedFindings": [
+      {
+        "ruleId": "no-dupe-else-if",
+        "line": 1,
+        "column": 30
+      }
+    ]
+  },
+  {
+    "id": "js-distinct-branches",
+    "language": "javascript",
+    "sourceCode": "if (ready) start(); else if (busy) stop();",
+    "expectedRules": [],
+    "expectedFindings": []
+  },
+  {
+    "id": "ts-optional-chain-call",
+    "language": "typescript",
+    "sourceCode": "const result = (data?.method)();",
+    "expectedRules": [
+      "no-unsafe-optional-chaining"
+    ],
+    "expectedFindings": [
+      {
+        "ruleId": "no-unsafe-optional-chaining",
+        "line": 1,
+        "column": 17
+      }
+    ]
+  },
+  {
+    "id": "ts-optional-chain-safe",
+    "language": "typescript",
+    "sourceCode": "const result = data?.method?.();",
+    "expectedRules": [],
+    "expectedFindings": []
+  },
+  {
+    "id": "js-repeat-rule-shifted",
+    "language": "javascript",
+    "sourceCode": "// header\nMath();\nMath();",
+    "expectedRules": [
+      "no-obj-calls"
+    ],
+    "expectedFindings": [
+      {
+        "ruleId": "no-obj-calls",
+        "line": 2,
+        "column": 1
+      },
+      {
+        "ruleId": "no-obj-calls",
+        "line": 3,
+        "column": 1
+      }
+    ]
+  },
+  {
+    "id": "js-comment-only-risk",
+    "language": "javascript",
+    "sourceCode": "// Math(); (data?.method)();\nconst note = \"new RegExp\";",
+    "expectedRules": [],
+    "expectedFindings": []
   }
 ]

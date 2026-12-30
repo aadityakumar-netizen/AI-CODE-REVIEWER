@@ -1,0 +1,165 @@
+[
+  {
+    "id": "js-loop-bug",
+    "language": "javascript",
+    "sourceCode": "function sum(values) {\n  let total = 0;\n  for (let i = 0; i <= values.length; i++) {\n    total += values[i];\n  }\n  return total;\n}",
+    "expected": [
+      {
+        "type": "bug",
+        "lines": [
+          3,
+          4
+        ],
+        "terms": [
+          "off-by-one",
+          "off by one",
+          "out of bounds",
+          "out-of-bounds",
+          "undefined",
+          "nan",
+          "array length",
+          "loop boundary"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "js-loop-clean",
+    "language": "javascript",
+    "sourceCode": "function sum(values) {\n  let total = 0;\n  for (let i = 0; i < values.length; i++) {\n    total += values[i];\n  }\n  return total;\n}",
+    "expected": []
+  },
+  {
+    "id": "python-average-bug",
+    "language": "python",
+    "sourceCode": "def average(values):\n    return sum(values) / len(values)",
+    "expected": [
+      {
+        "type": "bug",
+        "lines": [
+          2
+        ],
+        "terms": [
+          "division by zero",
+          "divide by zero",
+          "zerodivisionerror",
+          "empty list",
+          "empty input",
+          "zero division",
+          "empty sequence"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "python-average-clean",
+    "language": "python",
+    "sourceCode": "def average(values):\n    if not values:\n        return None\n    return sum(values) / len(values)",
+    "expected": []
+  },
+  {
+    "id": "ts-find-bug",
+    "language": "typescript",
+    "sourceCode": "type User = { id: number; email: string };\nfunction emailOf(users: User[], id: number): string {\n  return users.find(user => user.id === id)!.email;\n}",
+    "expected": [
+      {
+        "type": "bug",
+        "lines": [
+          3
+        ],
+        "terms": [
+          "non-null assertion",
+          "non-null",
+          "undefined",
+          "not found",
+          "no match"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ts-find-clean",
+    "language": "typescript",
+    "sourceCode": "type User = { id: number; email: string };\nfunction emailOf(users: User[], id: number): string | undefined {\n  return users.find(user => user.id === id)?.email;\n}",
+    "expected": []
+  },
+  {
+    "id": "java-divide-bug",
+    "language": "java",
+    "sourceCode": "class Ratio {\n    static int divide(int x, int y) {\n        return x / y;\n    }\n}",
+    "expected": [
+      {
+        "type": "bug",
+        "lines": [
+          3
+        ],
+        "terms": [
+          "division by zero",
+          "divide by zero",
+          "arithmeticexception",
+          "zero denominator"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "java-divide-clean",
+    "language": "java",
+    "sourceCode": "class Ratio {\n    static int divide(int x, int y) {\n        if (y == 0) throw new IllegalArgumentException(\"zero denominator\");\n        return x / y;\n    }\n}",
+    "expected": []
+  },
+  {
+    "id": "cpp-index-bug",
+    "language": "c++",
+    "sourceCode": "#include <vector>\nint first(const std::vector<int>& values) {\n    return values[0];\n}",
+    "expected": [
+      {
+        "type": "bug",
+        "lines": [
+          3
+        ],
+        "terms": [
+          "empty vector",
+          "empty input",
+          "out of bounds",
+          "out-of-bounds",
+          "undefined behavior",
+          "invalid access"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "cpp-index-clean",
+    "language": "c++",
+    "sourceCode": "#include <vector>\n#include <stdexcept>\nint first(const std::vector<int>& values) {\n    if (values.empty()) throw std::invalid_argument(\"empty input\");\n    return values[0];\n}",
+    "expected": []
+  },
+  {
+    "id": "go-map-bug",
+    "language": "go",
+    "sourceCode": "package main\nfunc count() int {\n    var counts map[string]int\n    counts[\"a\"]++\n    return counts[\"a\"]\n}",
+    "expected": [
+      {
+        "type": "bug",
+        "lines": [
+          3,
+          4
+        ],
+        "terms": [
+          "nil map",
+          "uninitialized map",
+          "assignment to entry",
+          "map is nil",
+          "map initialization"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "go-map-clean",
+    "language": "go",
+    "sourceCode": "package main\nfunc count() int {\n    counts := make(map[string]int)\n    counts[\"a\"]++\n    return counts[\"a\"]\n}",
+    "expected": []
+  }
+]

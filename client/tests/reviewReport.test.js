@@ -84,3 +84,14 @@ test('filenames are safe, contain no account identifiers, and preserve supported
   assert.equal(reportFilename({language:'c++'},'pdf',date),'ai-code-review-cpp-2026-12-30-12-00-00.pdf');
   assert.equal(reportFilename({language:'../../private'},'md',date),'ai-code-review-code-2026-12-30-12-00-00.md');
 });
+
+test('exports matched and unverified AI source location checks without quoting evidence', () => {
+  const reports = { ...review, issues: [
+    { ...review.issues[0], evidenceStatus:'matched', evidence:'raw secret fragment' },
+    { ...review.issues[0], title:'Unlocated finding', evidenceStatus:'unverified', line:null },
+  ] };
+  const md = reportMarkdown(createReviewReport(reports,null,{},date));
+  assert.ok(md.includes('Source location matched; finding remains advisory'));
+  assert.ok(md.includes('Source location could not be verified'));
+  assert.ok(!md.includes('raw secret fragment'));
+});

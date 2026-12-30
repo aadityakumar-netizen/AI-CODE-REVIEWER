@@ -1,7 +1,14 @@
 const { parse } = require('@babel/parser');
+const { analyzeStatic } = require('./staticAnalysis');
 
 // Parse only. Submitted and generated code must never run on the server.
 function parses(code, language) {
+  if (language === 'python') {
+    const { parser } = require('@lezer/python');
+    const cursor = parser.parse(code.replace(/\r(?!\n)/g, '\n')).cursor();
+    do { if (cursor.type.isError) return false; } while (cursor.next());
+    return true;
+  }
   if (language !== 'javascript' && language !== 'typescript') return true;
   const plugins = language === 'typescript' ? ['typescript'] : [];
   for (const jsx of [false, true]) {
@@ -20,12 +27,45 @@ function parses(code, language) {
   return false;
 }
 
-function isUsable(code, source, language) {
-  return typeof code === 'string' && Boolean(code.trim()) &&
-    code.trim().replace(/\r\n/g, '\n') !== source.trim().replace(/\r\n/g, '\n') &&
-    !/^[ \t]*```/m.test(code) &&
-    !/^[ \t]*(?:\/\/|#|\/\*)\s*(?:\.{3}|…|(?:rest|remaining|other) (?:of )?(?:the )?code unchanged)/im.test(code) &&
-    parses(code, language);
+const HIGH = new Set(['high', 'critical']);
+
+function countsOfHighFindings(analysis) {
+  const counts = new Map();
+  for (const issue of analysis.issues) if (HIGH.has(issue.severity)) {
+    counts.set(issue.ruleId, (counts.get(issue.ruleId) || 0) + 1);
+  }
+  return counts;
+}
+
+// Reuse the original scan where possible. Compare only complete, uncapped
+// scans. This catches increases in high-severity rule occurrences, not every
+// possible semantic regression, and never executes either snippet.
+function createSuggestionValidator(source, language, originalAnalysis) {
+  let baseline = originalAnalysis;
+  return function usable(code) {
+    if (!(typeof code === 'string' && Boolean(code.trim()) &&
+        code.trim().replace(/\r\n/g, '\n') !== source.trim().replace(/\r\n/g, '\n') &&
+        !/^[ \t]*```/m.test(code) &&
+        !/^[ \t]*(?:\/\/|#|\/\*)\s*(?:\.{3}|…|(?:rest|remaining|other) (?:of )?(?:the )?code unchanged)/im.test(code) &&
+        parses(code, language))) return false;
+    if (!['javascript','typescript','python'].includes(language)) return true;
+
+    baseline ||= analyzeStatic(language, source);
+    if (baseline.status !== 'completed' || baseline.truncated) return true;
+    const candidate = analyzeStatic(language, code);
+    // If the original scan was complete, don't present a candidate that
+    // cannot be checked under the same bounded policy.
+    if (candidate.status !== 'completed' || candidate.truncated) return false;
+    const original = countsOfHighFindings(baseline);
+    for (const [rule, count] of countsOfHighFindings(candidate)) {
+      if (count > (original.get(rule) || 0)) return false;
+    }
+    return true;
+  };
+}
+
+function isUsable(code, source, language, originalAnalysis) {
+  return createSuggestionValidator(source, language, originalAnalysis)(code);
 }
 
 // Only relax formatting on a complete, simple line. Never strip whitespace
@@ -71,7 +111,7 @@ function locateRange(lines, offsets, edit, after) {
   return { start: offsets[first - 1], end: offsets[last - 1] + lines[last - 1].length, after };
 }
 
-function applySuggestedEdits(source, edits, language, numbered = false) {
+function applySuggestedEdits(source, edits, language, numbered = false, originalAnalysis) {
   if (!Array.isArray(edits) || !edits.length) return null;
   const eol = source.includes('\r\n') ? '\r\n' : '\n';
   const lines = source.split(/\r?\n/);
@@ -97,17 +137,18 @@ function applySuggestedEdits(source, edits, language, numbered = false) {
   )).sort((a, b) => b.start - a.start);
   if (!independent.length) return null;
 
+  const usable = createSuggestionValidator(source, language, originalAnalysis);
   const apply = (code, edit) => code.slice(0, edit.start) + edit.after + code.slice(edit.end);
   let improvedCode = independent.reduce(apply, source);
   let applied = independent.length;
-  if (!isUsable(improvedCode, source, language)) {
+  if (!usable(improvedCode)) {
     if (applied === 1) return null;
     // Isolate a syntax-breaking change without losing other valid fixes.
     improvedCode = source;
     applied = 0;
     for (const change of independent) {
       const next = apply(improvedCode, change);
-      if (isUsable(next, source, language)) {
+      if (usable(next)) {
         improvedCode = next;
         applied++;
       }

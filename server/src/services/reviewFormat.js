@@ -15,6 +15,7 @@ const issue = record({
   type: { type: 'string', enum: ['bug', 'security', 'performance', 'style'] },
   severity: { type: 'string', enum: ['low', 'medium', 'high', 'critical'] },
   line: { type: ['integer', 'null'] },
+  evidence: { type: ['string', 'null'] },
   title: text,
   explanation: text,
   suggestion: text,

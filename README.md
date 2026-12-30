@@ -176,13 +176,19 @@ Analytics are computed from metadata for the latest 1,000 matching saved reviews
 
 ### Hybrid static analysis + AI
 
-- JavaScript and TypeScript: 23 curated ESLint rules (with the TypeScript parser for TS/TSX) detect common correctness, security and code-quality problems. Findings include rule IDs, source locations and deterministic explanations.
-- The same AI request receives those findings as evidence, adds context-aware recommendations, and proposes fixes. Results distinguish static-rule and AI findings, with source filters and approximate same-line duplicate removal.
+- JavaScript and TypeScript: 29 curated ESLint rules (with the TypeScript parser for TS/TSX) detect common correctness, security and code-quality problems. Findings include rule IDs, source locations and deterministic explanations.
+- The same AI request receives those findings as evidence, adds context-aware recommendations, and proposes fixes. Results distinguish static-rule and AI findings, with source filters, conservative same-line static/AI matching and exact duplicate AI finding removal.
 - Python: seven curated syntax-tree rules (using the Lezer Python parser) check mutable literal/collection-comprehension defaults, bare except clauses, potential direct eval/exec calls, repeated literal dictionary keys, identity comparisons with numeric/string literals, nonempty tuple assertions, and unreachable statements. These checks are deliberately conservative and do not perform semantic or scope analysis.
 - C++, Java and Go retain AI-only reviews. Static checking does not execute code, resolve imports, load project configuration or perform full compilation or type checking. Partial parsing, unsupported inputs and analyzer failures are explicitly labelled.
 - Static analysis is capped at 80,000 characters, 2,500 lines and 24 reported findings; results indicate truncation. No submitted code or project-supplied configuration is executed.
 
-Run the curated known-bug and clean-snippet regression benchmark from the server directory: `npm run benchmark:static`. It checks expected rule IDs on the included fixtures, not real-world accuracy or AI quality. The backend test suite checks the same dataset and the combined review integration.
+- AI findings carry a location status. The server matches a short verbatim source fragment against the submitted snippet, corrects uniquely matched line numbers, and removes unreliable line links without hiding the advisory finding. The original fragment is not persisted in the issue. A matched location is not proof of a valid finding; unlocated findings still contribute to the review score.
+- Suggested JavaScript, TypeScript and Python code is syntax-checked. When the original static scan is complete and uncapped, candidates must pass the same bounded scan and cannot increase high/critical rule occurrences. This does not establish compilation, correctness, security or semantic equivalence. No snippets are executed.
+- Automatic PR reviews prioritize changed-line static findings before applying the report cap and do not process unused code suggestions.
+
+Run the curated known-bug and clean-snippet regression benchmark from the server directory: `npm run benchmark:static`. The 69 curated fixtures check expected rule IDs, including 16 cases with exact finding counts and locations. Its precision and recall are rule-presence metrics on these fixtures, not real-world accuracy or AI quality. The backend test suite checks the same dataset and the combined review integration.
+
+For an opt-in model-quality evaluation, run `npm run benchmark:ai -- --live --limit 4` in the server directory with an AI provider configured. It sends only original synthetic examples (one request per case, no database writes); use `--offset` to select the next batch of the 12 bug/clean examples covering all six languages. It reports expected topic matches, matched source locations and additional findings requiring human assessment. It does not measure real-world AI accuracy. Running without `--live` makes no provider requests.
 
 ### Instant guest review
 

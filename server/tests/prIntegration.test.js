@@ -113,3 +113,10 @@ test('per-account daily limit and time scopes do not reset on token rotation', a
   expect(policy.quotaScope(userId,new Date('2026-12-29T23:59:59Z')).user)
     .not.toBe(policy.quotaScope(userId,new Date('2026-12-30T00:00:00Z')).user);
 });
+
+test('automatic PR review accounts for capped static observations in the omitted count', async () => {
+  generateReview.mockResolvedValueOnce({...review,staticAnalysis:{status:'completed',truncated:true,totalFindings:29,reportedFindings:24}});
+  const response=await run();
+  expect(response.status).toBe(200);
+  expect(response.body.data.omittedFindings).toBe(7);
+});

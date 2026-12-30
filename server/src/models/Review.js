@@ -21,6 +21,8 @@ const issueSchema = new mongoose.Schema(
     // Optional for reviews saved before hybrid analysis shipped.
     source: { type: String, enum: ['static', 'ai'] },
     ruleId: String,
+    // Optional for previous reviews. A match confirms location, not correctness.
+    evidenceStatus: { type: String, enum: ['matched', 'unverified'] },
     column: { type: Number, min: 1 },
     title: {
       type: String,
