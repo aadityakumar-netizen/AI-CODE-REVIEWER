@@ -8,12 +8,14 @@ import { SOURCE_ACCEPT, readSourceFile, sampleFor, isReviewShortcut } from '../u
 
 import CodeEditor from '../components/CodeEditor';
 import ReviewResult from '../components/ReviewResult';
+import ReviewComparison from '../components/ReviewComparison';
+import LoadingState from '../components/LoadingState';
 
 import './ReviewPage.css';
 
 function ReviewPage() {
   const { user, authLoading } = useAuth();
-  if (authLoading) return <div className="auth-loading">Checking your session...</div>;
+  if (authLoading) return <LoadingState label="Checking your session…" />;
   // Switching between guest and account always resets this editor/result.
   return <ReviewWorkspace key={user?.id || 'guest'} guest={!user} />;
 }
@@ -27,6 +29,7 @@ function ReviewWorkspace({ guest }) {
   const [status, setStatus] = useState('idle'); // idle | loading | error
   const [error, setError] = useState('');
   const [review, setReview] = useState(null);
+  const [revisionBase, setRevisionBase] = useState(null);
   const [issueTarget, setIssueTarget] = useState(null);
   const [allowance, setAllowance] = useState(null);
   const [allowanceError, setAllowanceError] = useState(false);
@@ -121,7 +124,8 @@ function ReviewWorkspace({ guest }) {
   const canReview = hasInput && !problem && !guestTooLarge && !draftBusy && !pendingDraft && !review &&
     (!guest || (allowance?.available && !refreshingAllowance));
 
-  function updateDraft(nextLanguage, nextCode) {
+  function updateDraft(nextLanguage, nextCode, preserveComparison = false) {
+    if (!preserveComparison) setRevisionBase(null);
     setBeforeSuggestion(null);
     setLanguage(nextLanguage);
     setSourceCode(nextCode);
@@ -144,11 +148,22 @@ function ReviewWorkspace({ guest }) {
       suggestedComplexity: generatedSuggestion.suggestedComplexity,
     } : review;
     const previous = { sourceCode, language, review: previousReview };
-    updateDraft(language, code);
+    updateDraft(language, code, true);
+    setRevisionBase(previousReview);
     setBeforeSuggestion(previous);
     requestAnimationFrame(() => {
       editorShell.current?.scrollIntoView({ block: 'start' });
       restoreDraftButton.current?.focus({ preventScroll: true });
+    });
+  }
+
+  function startRevision() {
+    if (!review || draftBusy || pendingDraft) return;
+    setRevisionBase(review);
+    setReview(null);
+    requestAnimationFrame(() => {
+      editorShell.current?.scrollIntoView({ block: "start" });
+      expandButton.current?.focus({ preventScroll: true });
     });
   }
 
@@ -321,6 +336,7 @@ function ReviewWorkspace({ guest }) {
                 </button>
               </div>
               {draftFile && <div className="draft-file-name" title={draftFile}>{draftRepository ? <><span>GitHub: </span><strong>{draftRepository}</strong><span> / </span></> : 'File: '}<strong>{draftFile}</strong></div>}
+              {revisionBase && !review && <div className="revision-banner"><span>Comparing with the previous review. Edit the same snippet, then review again.</span><button type="button" disabled={draftBusy} onClick={() => setRevisionBase(null)}>Cancel comparison</button></div>}
               {beforeSuggestion && <div className="draft-suggestion-notice" role="status"><span>Selected changes loaded. Review again when ready.</span><button type="button" ref={restoreDraftButton} disabled={draftBusy || Boolean(pendingDraft)} onClick={restoreOriginalDraft}>Restore original draft</button></div>}
               {draftError && <p className="draft-import-error" role="alert">{draftError}</p>}
               {pendingDraft && (
@@ -353,7 +369,7 @@ function ReviewWorkspace({ guest }) {
             <CodeEditor
               value={sourceCode}
               language={language}
-              onChange={code => updateDraft(language, code)}
+              onChange={code => updateDraft(language, code, true)}
               readOnly={draftBusy}
               warning={Boolean(problem)}
               issues={review?.issues}
@@ -366,9 +382,11 @@ function ReviewWorkspace({ guest }) {
           </form>
         </div>
 
-        <section className="workspace-results" ref={resultsRef} tabIndex={-1} aria-label="Review results">
+        <section className="workspace-results" ref={resultsRef} tabIndex={-1} aria-label="Review results" aria-busy={status === "loading"}>
           {review ? (
             <>
+              {revisionBase && <ReviewComparison before={revisionBase} after={review} />}
+              <button className="revision-action" type="button" onClick={startRevision} disabled={draftBusy || Boolean(pendingDraft)}>Review revised code</button>
               <ReviewResult review={review} onJump={setIssueTarget} onUseDraft={useSuggestedDraft} />
               {guest && <p className="guest-result-note">This review is temporary. <Link to="/register">Create an account</Link> to save future reviews, access History and unlock on-demand suggested code.</p>}
             </>
@@ -378,11 +396,7 @@ function ReviewWorkspace({ guest }) {
                 <h2>Review results</h2>
               </div>
               {status === 'loading' ? (
-                <div className="workspace-state" role="status">
-                  <span className="workspace-spinner" aria-hidden="true" />
-                  <h3>Analyzing your code</h3>
-                  <p>Your results will appear here when the review is complete.</p>
-                </div>
+                <LoadingState label="Analyzing your code…" variant="report" />
               ) : status === 'error' ? (
                 <div className="workspace-state workspace-error" role="alert">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5m0 4h.01" /></svg>

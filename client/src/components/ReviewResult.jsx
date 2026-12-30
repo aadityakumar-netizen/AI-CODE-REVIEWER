@@ -97,7 +97,7 @@ function SuggestedCode({ review, suggestion, setSuggestion, onViewComplexity, on
           <div className="improved-actions">
             {review.sourceCode && review.sourceCode !== improvedCode && (
               <CodeComparison review={review} improvedCode={improvedCode} copyCode={copyCode} copyStatus={copyStatus}
-                replacesDraft={Boolean(onUseDraft)} onUseDraft={code => onUseDraft ? onUseDraft(code, suggestion) : navigate('/', { state: { language: review.language, sourceCode: code } })} />
+                replacesDraft={Boolean(onUseDraft)} onUseDraft={code => onUseDraft ? onUseDraft(code, suggestion) : navigate('/review', { state: { language: review.language, sourceCode: code } })} />
             )}
             <button type="button" onClick={copyCode}>{copyStatus}</button>
           </div>

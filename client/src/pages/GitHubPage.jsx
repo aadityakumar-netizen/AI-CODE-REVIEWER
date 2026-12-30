@@ -1,3 +1,4 @@
+import LoadingState from '../components/LoadingState';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { getGitHubRepository } from '../services/githubService';
@@ -59,7 +60,7 @@ function RepositoryImport({ onAutomate }) {
     // Import as a draft only; reviewing still requires a separate explicit action.
     const fileLanguage = repositoryFileLanguage(file.path);
     if (!fileLanguage) return;
-    navigate('/', { state: { language: fileLanguage, sourceCode: file.content, githubFile: file.path, githubRepository: repo.normalized.repository } });
+    navigate('/review', { state: { language: fileLanguage, sourceCode: file.content, githubFile: file.path, githubRepository: repo.normalized.repository } });
   }
 
   return <section className="github-panel" aria-labelledby="manual-heading">
@@ -75,7 +76,7 @@ function RepositoryImport({ onAutomate }) {
       <p id="repository-hint" className="github-help">Public repositories only. Paste the repository root, not a file or branch URL.</p>
     </form>
     {error && <div className="github-error" role="alert">{error}<p>Check the repository name or try again. Private repositories cannot be imported here.</p></div>}
-    {loading && <div className="github-state" role="status">Fetching supported source files from GitHub…</div>}
+    {loading && <LoadingState label="Fetching supported source files from GitHub…" />}
     {!repo && !loading && !error && <div className="github-state">
       <h3>Choose a repository to get started</h3>
       <p>We fetch up to 12 supported files from its default branch. Select one to preview, then open it in the editor. Importing does not run an AI review.</p>
@@ -122,7 +123,7 @@ function GuestIntegration({ tab }) {
     <div className="github-guest-actions">
       <Link to="/login" state={{ from }} className="github-primary">Sign in to continue</Link>
       <Link to="/register" state={{ from }} className="github-secondary">Create account</Link>
-      <Link to="/" className="github-text-link">Try a guest review</Link>
+      <Link to="/review" className="github-text-link">Try a guest review</Link>
     </div>
     <p className="github-help">GitHub integrations require an AI Code Reviewer account. No GitHub password is needed.</p>
   </section>;

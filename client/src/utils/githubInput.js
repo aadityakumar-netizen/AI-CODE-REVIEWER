@@ -40,7 +40,7 @@ export function previewSource(source = '') {
 export function authDestination(value) {
   if (typeof value !== 'string' || value.length > 2048) return '/';
   const [path] = value.split(/[?#]/);
-  return ['/', '/github', '/dashboard', '/history', '/vscode'].includes(path) ? value : '/';
+  return ['/', '/review', '/github', '/dashboard', '/history', '/history/compare', '/vscode'].includes(path) ? value : '/';
 }
 
 export function githubTab(value) {

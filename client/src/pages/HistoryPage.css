@@ -76,3 +76,7 @@
   .review-list { max-height: max(200px, calc(100dvh - 425px)); overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: 2px; }
   .review-list-item { flex-shrink: 0; }
 }
+
+.history-detail-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-width:0; }
+.history-detail-actions a { text-decoration:none; text-align:center; }
+@media(max-width:600px) { .history-detail-actions { width:100%; } .history-detail-actions > * { flex:1 1 auto; min-height:44px; } }

@@ -126,7 +126,7 @@ function RegisterPage() {
           Already have an account?{' '}
           <Link to="/login" state={{ from: destination }}>Sign in</Link>
         </p>
-        <p className="auth-switch"><Link to="/">Try a guest review</Link></p>
+        <p className="auth-switch"><Link to="/review">Try a guest review</Link></p>
       </div>
     </div>
   );
