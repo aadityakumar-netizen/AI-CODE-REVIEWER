@@ -9,6 +9,7 @@ const {
   createReview,
   suggestCode,
   getReviews,
+  getHistoryPage,
   getReviewById,
   deleteReview,
 } = require('../controllers/reviewController');
@@ -27,6 +28,7 @@ router.post(
 
 router.get('/', getReviews);
 router.get('/analytics', getAnalytics);
+router.get('/history', getHistoryPage);
 
 router.post('/:id/suggested-code', reviewCreationLimiter, suggestCode);
 

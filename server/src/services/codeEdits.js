@@ -42,6 +42,7 @@ function countsOfHighFindings(analysis) {
 // possible semantic regression, and never executes either snippet.
 function createSuggestionValidator(source, language, originalAnalysis) {
   let baseline = originalAnalysis;
+  let originalHighCounts;
   return function usable(code) {
     if (!(typeof code === 'string' && Boolean(code.trim()) &&
         code.trim().replace(/\r\n/g, '\n') !== source.trim().replace(/\r\n/g, '\n') &&
@@ -56,7 +57,7 @@ function createSuggestionValidator(source, language, originalAnalysis) {
     // If the original scan was complete, don't present a candidate that
     // cannot be checked under the same bounded policy.
     if (candidate.status !== 'completed' || candidate.truncated) return false;
-    const original = countsOfHighFindings(baseline);
+    const original = originalHighCounts ||= countsOfHighFindings(baseline);
     for (const [rule, count] of countsOfHighFindings(candidate)) {
       if (count > (original.get(rule) || 0)) return false;
     }
@@ -111,7 +112,7 @@ function locateRange(lines, offsets, edit, after) {
   return { start: offsets[first - 1], end: offsets[last - 1] + lines[last - 1].length, after };
 }
 
-function applySuggestedEdits(source, edits, language, numbered = false, originalAnalysis) {
+function applySuggestedEdits(source, edits, language, numbered = false, originalAnalysis, validator) {
   if (!Array.isArray(edits) || !edits.length) return null;
   const eol = source.includes('\r\n') ? '\r\n' : '\n';
   const lines = source.split(/\r?\n/);
@@ -137,7 +138,7 @@ function applySuggestedEdits(source, edits, language, numbered = false, original
   )).sort((a, b) => b.start - a.start);
   if (!independent.length) return null;
 
-  const usable = createSuggestionValidator(source, language, originalAnalysis);
+  const usable = validator || createSuggestionValidator(source, language, originalAnalysis);
   const apply = (code, edit) => code.slice(0, edit.start) + edit.after + code.slice(edit.end);
   let improvedCode = independent.reduce(apply, source);
   let applied = independent.length;
@@ -160,4 +161,4 @@ function applySuggestedEdits(source, edits, language, numbered = false, original
   return result;
 }
 
-module.exports = { applySuggestedEdits, isUsable };
+module.exports = { applySuggestedEdits, isUsable, createSuggestionValidator };

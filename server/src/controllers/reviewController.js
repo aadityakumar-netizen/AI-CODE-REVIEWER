@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const Review = require('../models/Review');
 const { generateReview } = require('../services/aiReviewService');
 const generateSuggestedCode = require('../services/suggestedCode');
+const { HISTORY_FIELDS, parseHistoryParams, historyFilter, historyPipeline } = require('../services/historyQuery');
 const validateAIOutput = require('../utils/validateAIOutput');
 
 async function createReview(req, res, next) {
@@ -98,6 +99,7 @@ async function suggestCode(req, res, next) {
 }
 
 async function getReviews(req, res, next) {
+  res.set('Cache-Control', 'private, no-store');
   try {
     if (!req.user || !req.user.id) {
       const error = new Error('User authentication is required.');
@@ -109,7 +111,7 @@ async function getReviews(req, res, next) {
       user: req.user.id,
     })
       .select('language score scoreBreakdown summary issues createdAt')
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1, _id: -1 }).lean();
 
     res.status(200).json({
       success: true,
@@ -117,6 +119,29 @@ async function getReviews(req, res, next) {
     });
   } catch (error) {
     next(error);
+  }
+}
+
+// The interactive clients use this bounded, account-scoped metadata endpoint.
+async function getHistoryPage(req, res) {
+  res.set('Cache-Control', 'private, no-store');
+  const params = parseHistoryParams(req.query);
+  if (!params) return res.status(400).json({ success: false, message: 'Choose valid history filters and page size.' });
+  try {
+    const user = new mongoose.Types.ObjectId(req.user.id);
+    const filter = historyFilter(user, params);
+    const filtered = params.search || params.language !== 'all' || params.severity !== 'all';
+    const totalPromise = Review.countDocuments({ user });
+    const [rows, total, matching, included] = await Promise.all([
+      Review.aggregate(historyPipeline(filter, params)).exec(),
+      totalPromise,
+      filtered ? Review.countDocuments(filter) : totalPromise,
+      params.include ? Review.findOne({ _id: params.include, user }).select(HISTORY_FIELDS).lean() : null,
+    ]);
+    return res.json({ success: true, data: rows, total, matching,
+      nextPage: params.page * params.limit < matching ? params.page + 1 : null, included });
+  } catch {
+    return res.status(503).json({ success: false, message: 'Review history is temporarily unavailable. Please retry.' });
   }
 }
 
@@ -180,6 +205,7 @@ module.exports = {
   createReview,
   suggestCode,
   getReviews,
+  getHistoryPage,
   getReviewById,
   deleteReview,
 };

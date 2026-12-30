@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { getReviews, getReviewById, deleteReview } from '../services/reviewService';
+import { getReviewById, deleteReview } from '../services/reviewService';
 import ReviewResult from '../components/ReviewResult';
 import LoadingState from '../components/LoadingState';
+import { usePaginatedHistory } from '../hooks/usePaginatedHistory';
 import { languageLabel, scoreLabel } from '../utils/analyticsFormatting';
 import { LANGUAGE_LABELS } from '../utils/languageMismatch';
 import { HISTORY_DEFAULTS, HISTORY_PAGE_SIZE, filterHistory, findingCounts, reviewDateLabel } from '../utils/historyFilters';
@@ -13,7 +14,7 @@ function HistoryFilters({ filters, onChange, onReset }) {
   return <section className="history-filters" aria-label="Review history filters">
     <label className="history-search">
       <span>Search reviews</span>
-      <input type="search" value={filters.query} onChange={e => onChange('query', e.target.value)}
+      <input type="search" value={filters.query} maxLength={200} onChange={e => onChange('query', e.target.value)}
         placeholder="Language, summary or issue…" />
     </label>
     <label>Language
@@ -114,12 +115,9 @@ function SavedReview({ review, onDelete, onBack }) {
 function HistoryPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedId = searchParams.get('review') || '';
-  const [reviews, setReviews] = useState([]);
-  const [status, setStatus] = useState('loading');
-  const [error, setError] = useState('');
-  const [revision, setRevision] = useState(0);
   const [filters, setFilters] = useState(HISTORY_DEFAULTS);
-  const [limit, setLimit] = useState(HISTORY_PAGE_SIZE);
+  const { rows, status, error, total, matching, nextPage, loadingMore, moreError, loadMore, reload } =
+    usePaginatedHistory(filters, { limit: HISTORY_PAGE_SIZE });
   const [detail, setDetail] = useState(null);
   const [detailRevision, setDetailRevision] = useState(0);
   const listRef = useRef(null);
@@ -127,7 +125,6 @@ function HistoryPage() {
   const requestedSelection = useRef(null);
   const selectedIdRef = useRef(selectedId);
   const mounted = useRef(true);
-  const deletedIds = useRef(new Set());
 
   useEffect(() => {
     mounted.current = true;
@@ -137,17 +134,6 @@ function HistoryPage() {
   useEffect(() => {
     selectedIdRef.current = selectedId;
   }, [selectedId]);
-
-  useEffect(() => {
-    let active = true;
-    const controller = new AbortController();
-    getReviews(controller.signal).then(response => {
-      if (active) { setReviews(Array.isArray(response.data) ? response.data.filter(review => !deletedIds.current.has(review._id)) : []); setStatus('ready'); }
-    }).catch(err => {
-      if (active) { setError(err.message); setStatus('error'); }
-    });
-    return () => { active = false; controller.abort(); };
-  }, [revision]);
 
   useEffect(() => {
     if (!selectedId) return;
@@ -180,11 +166,10 @@ function HistoryPage() {
     requestedSelection.current = null;
   }, [selectedId]);
 
-  const filtered = useMemo(() => filterHistory(reviews, filters), [reviews, filters]);
   const selectedDetail = detail?.id === selectedId && detail?.revision === detailRevision ? detail : null;
-  const selectedOutsideFilters = status === 'ready' && selectedId && reviews.some(r => r._id === selectedId) && !filtered.some(r => r._id === selectedId);
-  const onChangeFilter = (key, value) => { setFilters(old => ({ ...old, [key]: value })); setLimit(HISTORY_PAGE_SIZE); };
-  const reset = () => { setFilters(HISTORY_DEFAULTS); setLimit(HISTORY_PAGE_SIZE); };
+  const selectedOutsideFilters = selectedDetail?.review && !filterHistory([selectedDetail.review], filters).length;
+  const onChangeFilter = (key, value) => setFilters(old => ({ ...old, [key]: value }));
+  const reset = () => setFilters(HISTORY_DEFAULTS);
 
   const selectReview = useCallback(id => {
     if (id !== selectedId) {
@@ -201,20 +186,13 @@ function HistoryPage() {
 
   function deleted(id) {
     if (!mounted.current) return;
-    deletedIds.current.add(id);
     setDetail(old => old?.id === id ? null : old);
-    setReviews(old => old.filter(r => r._id !== id));
+    reload();
     // An inflight deletion must not close a different review opened meanwhile.
     if (selectedIdRef.current === id) {
       requestedSelection.current = 'back';
       setSearchParams(new URLSearchParams(), { replace: true });
     }
-  }
-
-  function retryList() {
-    setStatus('loading');
-    setError('');
-    setRevision(old => old + 1);
   }
 
   return <div className="history-page">
@@ -227,16 +205,17 @@ function HistoryPage() {
       <section className="history-list-pane" ref={listRef} tabIndex={-1} aria-label="Saved review list">
         <HistoryFilters filters={filters} onChange={onChangeFilter} onReset={reset} />
         {status === 'loading' && <LoadingState label="Loading saved reviews…" />}
-        {status === 'error' && <div className="history-state" role="alert"><p>{error || 'Could not load history.'}</p><button type="button" className="history-secondary" onClick={retryList}>Try again</button></div>}
+        {status === 'error' && <div className="history-state" role="alert"><p>{error || 'Could not load history.'}</p><button type="button" className="history-secondary" onClick={reload}>Try again</button></div>}
         {status === 'ready' && <>
-          <div className="history-list-heading"><h2>Saved reviews</h2><span role="status">{filtered.length} of {reviews.length}</span></div>
-          {!reviews.length ? <div className="history-state">
+          <div className="history-list-heading"><h2>Saved reviews</h2><span role="status">{matching} of {total}</span></div>
+          {!total ? <div className="history-state">
             <h3>No reviews yet</h3><p>Complete a review while signed in to build your history.</p><Link className="history-primary" to="/review">Start a review</Link>
-          </div> : !filtered.length ? <div className="history-state">
+          </div> : !matching ? <div className="history-state">
             <h3>No matching reviews</h3><p>Try different search terms or filters.</p><button type="button" className="history-secondary" onClick={reset}>Clear filters</button>
           </div> : <div className="review-list">
-            {filtered.slice(0, limit).map(review => <ReviewListItem key={review._id} review={review} selected={selectedId === review._id} onOpen={selectReview} />)}
-            {filtered.length > limit && <button className="history-secondary history-show-more" type="button" onClick={() => setLimit(old => old + HISTORY_PAGE_SIZE)}>Show more ({Math.min(HISTORY_PAGE_SIZE, filtered.length - limit)})</button>}
+            {rows.map(review => <ReviewListItem key={review._id} review={review} selected={selectedId === review._id} onOpen={selectReview} />)}
+            {moreError && <p className="history-error-text" role="alert">{moreError}</p>}
+            {nextPage && <button className="history-secondary history-show-more" type="button" disabled={loadingMore} onClick={loadMore}>{loadingMore ? 'Loading…' : moreError ? 'Try loading more' : 'Show more'}</button>}
           </div>}
         </>}
       </section>
