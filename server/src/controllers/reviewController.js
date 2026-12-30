@@ -1,3 +1,4 @@
+const PublicError = require('../middleware/publicError');
 const mongoose = require('mongoose');
 const Review = require('../models/Review');
 const { generateReview } = require('../services/aiReviewService');
@@ -8,8 +9,7 @@ const validateAIOutput = require('../utils/validateAIOutput');
 async function createReview(req, res, next) {
   try {
     if (!req.user || !req.user.id) {
-      const error = new Error('User authentication is required.');
-      error.statusCode = 401;
+      const error = new PublicError('User authentication is required.', 401);
       return next(error);
     }
 
@@ -102,8 +102,7 @@ async function getReviews(req, res, next) {
   res.set('Cache-Control', 'private, no-store');
   try {
     if (!req.user || !req.user.id) {
-      const error = new Error('User authentication is required.');
-      error.statusCode = 401;
+      const error = new PublicError('User authentication is required.', 401);
       return next(error);
     }
 
@@ -148,8 +147,7 @@ async function getHistoryPage(req, res) {
 async function getReviewById(req, res, next) {
   try {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
-      const error = new Error('Invalid review ID.');
-      error.statusCode = 400;
+      const error = new PublicError('Invalid review ID.', 400);
       return next(error);
     }
 
@@ -159,8 +157,7 @@ async function getReviewById(req, res, next) {
     });
 
     if (!review) {
-      const error = new Error('Review not found.');
-      error.statusCode = 404;
+      const error = new PublicError('Review not found.', 404);
       return next(error);
     }
 
@@ -176,8 +173,7 @@ async function getReviewById(req, res, next) {
 async function deleteReview(req, res, next) {
   try {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
-      const error = new Error('Invalid review ID.');
-      error.statusCode = 400;
+      const error = new PublicError('Invalid review ID.', 400);
       return next(error);
     }
 
@@ -187,8 +183,7 @@ async function deleteReview(req, res, next) {
     });
 
     if (!review) {
-      const error = new Error('Review not found.');
-      error.statusCode = 404;
+      const error = new PublicError('Review not found.', 404);
       return next(error);
     }
 

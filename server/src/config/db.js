@@ -21,7 +21,7 @@ async function connectDB() {
   connectionPromise = mongoose
     .connect(env.mongodbUri)
     .then(() => {
-      console.log(`MongoDB connected: ${mongoose.connection.host}`);
+      console.log('MongoDB connected');
     })
     .catch((error) => {
       connectionPromise = null;

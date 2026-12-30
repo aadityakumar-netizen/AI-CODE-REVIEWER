@@ -33,8 +33,8 @@ function RegisterPage() {
       return;
     }
 
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters.');
+    if ([...password].length < 15 || new TextEncoder().encode(password).length > 72) {
+      setError('Choose at least 15 characters (maximum 72 UTF-8 bytes).');
       setStatus('error');
       return;
     }
@@ -73,6 +73,7 @@ function RegisterPage() {
               onChange={(event) => setEmail(event.target.value)}
               placeholder="you@example.com"
               autoComplete="email"
+              maxLength={254}
               required
             />
           </label>
@@ -84,9 +85,10 @@ function RegisterPage() {
               type="password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              placeholder="At least 6 characters"
+              placeholder="At least 15 characters"
               autoComplete="new-password"
-              minLength={6}
+              minLength={15}
+              maxLength={72}
               required
             />
           </label>
@@ -102,7 +104,7 @@ function RegisterPage() {
               }
               placeholder="Enter password again"
               autoComplete="new-password"
-              minLength={6}
+              minLength={15}
               required
             />
           </label>

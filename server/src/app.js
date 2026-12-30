@@ -1,4 +1,4 @@
-﻿const connectDB = require('./config/db');
+const connectDB = require('./config/db');
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -8,19 +8,22 @@ const isAllowedOrigin = require('./config/cors');
 
 const errorHandler = require('./middleware/errorHandler');
 const notFound = require('./middleware/notFound');
+const PublicError = require('./middleware/publicError');
 const { generalLimiter } = require('./middleware/rateLimiters');
 
 const app = express();
 
 app.use(helmet());
+app.use('/api', (req, res, next) => {
+  res.set('Cache-Control', 'private, no-store');
+  next();
+});
 
 app.use(
   cors({
     origin: (origin, callback) => {
       if (isAllowedOrigin(origin, env)) return callback(null, true);
-      const error = new Error('CORS origin not allowed.');
-      error.statusCode = 403;
-      return callback(error);
+      return callback(new PublicError('CORS origin not allowed.', 403));
     },
   })
 );
@@ -44,8 +47,7 @@ if (process.env.NODE_ENV !== 'test') {
       await connectDB();
       next();
     } catch (error) {
-      console.error('MongoDB connection failed:', error.message);
-      next(error);
+      next(new PublicError('The database is temporarily unavailable. Please try again later.', 503));
     }
   });
 }

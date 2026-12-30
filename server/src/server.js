@@ -13,7 +13,7 @@ async function startServer() {
       console.log(`Server running in ${env.nodeEnv} mode on port ${env.port}`);
     });
   } catch (error) {
-    console.error('Failed to start server:', error.message);
+    console.error('Failed to start server. Check database and server configuration.');
     process.exit(1);
   }
 }

@@ -1,40 +1,34 @@
-// Express recognizes an error-handling middleware by its 4 arguments
-// (err, req, res, next) — that signature is what tells Express to route
-// errors here instead of treating it as a normal middleware.
-//
-// Every route/controller can just call next(err) and it lands here,
-// so error formatting lives in ONE place instead of being repeated in
-// every controller with its own try/catch res.status(...).json(...).
+const PublicError = require('./publicError');
+const ReviewError = require('../services/reviewError');
 
-// eslint-disable-next-line no-unused-vars
 function errorHandler(err, req, res, next) {
+  if (res.headersSent) return next(err);
+  let statusCode = 500;
+  let message = 'Something went wrong on the server. Please try again later.';
+
   if (err.type === 'entity.too.large') {
-    return res.status(413).json({
-      success: false,
-      message: 'The request exceeds 1 MiB. Split the file into smaller sections and try again.',
-    });
-  }
-  console.error(err);
-
-  let statusCode = err.statusCode || 500;
-  let message = err.message || 'Something went wrong on the server.';
-
-  // Mongoose throws a CastError when a value can't be converted to the
-  // type the schema expects — most commonly, a malformed ObjectId in a
-  // URL param like /api/reviews/not-a-real-id. That's a client mistake
-  // (bad input), not a server failure, so it should be a 400, not a 500 —
-  // and the client shouldn't see Mongoose's internal error wording.
-  if (err.name === 'CastError') {
+    statusCode = 413;
+    message = 'The request exceeds 1 MiB. Split the file into smaller sections and try again.';
+  } else if (err.type === 'entity.parse.failed') {
     statusCode = 400;
-    message = `Invalid ${err.path}: ${err.value}`;
+    message = 'Invalid JSON request body.';
+  } else if (err.type === 'encoding.unsupported' || err.type === 'charset.unsupported') {
+    statusCode = 415;
+    message = 'Unsupported request encoding.';
+  } else if (err.name === 'CastError' || err.name === 'ValidationError') {
+    statusCode = 400;
+    message = 'Invalid request data.';
+  } else if (err instanceof PublicError || err instanceof ReviewError) {
+    if (Number.isInteger(err.statusCode) && err.statusCode >= 400 && err.statusCode <= 599) {
+      statusCode = err.statusCode;
+      message = err.message;
+    }
   }
 
-  res.status(statusCode).json({
-    success: false,
-    // Never leak stack traces or internal details to the client —
-    // only a safe, human-readable message.
-    message,
-  });
+  // Do not log request bodies, credentials, database errors or provider replies.
+  // Fixed status-only diagnostics are sufficient for aggregate error monitoring.
+  if (statusCode >= 500) console.error('API request failed:', statusCode);
+  res.status(statusCode).json({ success: false, message });
 }
 
 module.exports = errorHandler;

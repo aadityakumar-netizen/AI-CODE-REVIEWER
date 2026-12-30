@@ -2,9 +2,10 @@ const isAllowedOrigin = require('../src/config/cors');
 const live = 'https://ai-code-reviewer-beta-five.vercel.app';
 const preview = 'https://ai-code-reviewer-git-feat-d53696-adityahorizon04-2959s-projects.vercel.app';
 const config = { nodeEnv: 'production', corsOrigin: live };
-test('our live frontend and exact verified branch preview are allowed', () => {
+test('only explicitly configured production origins are allowed', () => {
   expect(isAllowedOrigin(live, config)).toBe(true);
-  expect(isAllowedOrigin(preview, config)).toBe(true);
+  expect(isAllowedOrigin(preview, config)).toBe(false);
+  expect(isAllowedOrigin(preview, { ...config, corsPreviewOrigins: preview })).toBe(true);
 });
 test('unrelated hosted sites and lookalike origins stay blocked', () => {
   for (const origin of ['https://unrelated.vercel.app', live + '.example.com', 'http://localhost:5173', 'null'])
