@@ -4,6 +4,7 @@ const app = require('../src/app');
 const env = require('../src/config/env');
 const Review = require('../src/models/Review');
 const generateSuggestedCode = require('../src/services/suggestedCode');
+const securityQuota = require('../src/services/securityQuota');
 const gemini = require('../src/services/aiProviders/geminiProvider');
 const ollama = require('../src/services/aiProviders/ollamaProvider');
 const { generateToken } = require('../src/utils/token');
@@ -26,6 +27,7 @@ const reply = text => ({
 const body = () => JSON.parse(global.fetch.mock.calls[0][1].body);
 
 beforeEach(() => {
+  jest.spyOn(securityQuota, 'reserve').mockResolvedValue({ allowed: true });
   env.aiProvider = 'gemini';
   env.geminiApiKey = 'test-only';
   jest.spyOn(global, 'fetch').mockRejectedValue(new Error('Unexpected network call'));
@@ -170,4 +172,20 @@ test('an old plain-text review cannot generate code through History', async () =
   expect(res.body.message).toMatch(/No code detected/);
   expect(global.fetch).not.toHaveBeenCalled();
   expect(Review.updateOne.mock.calls[0][1]).toEqual({ $unset: { suggestionStartedAt: 1 } });
+});
+
+test('denied suggestion reservation releases the lease before responding without reaching AI', async () => {
+  securityQuota.reserve.mockResolvedValueOnce({ allowed: false, resetAt: new Date(Date.now() + 60000) });
+  const response = await post().expect(429);
+  expect(Number(response.headers['retry-after'])).toBeGreaterThan(0);
+  expect(Review.updateOne).toHaveBeenCalledTimes(1);
+  expect(Review.updateOne.mock.calls[0][1]).toEqual({ $unset: { suggestionStartedAt: 1 } });
+  expect(global.fetch).not.toHaveBeenCalled();
+});
+
+test('existing suggestions do not reserve additional review quota', async () => {
+  Review.findOneAndUpdate.mockResolvedValueOnce(null);
+  Review.findOne.mockResolvedValueOnce({ improvedCode: code, reviewMode: 'full' });
+  await post().expect(200);
+  expect(securityQuota.reserve).not.toHaveBeenCalled();
 });

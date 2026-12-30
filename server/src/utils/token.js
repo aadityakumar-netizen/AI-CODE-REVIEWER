@@ -7,11 +7,13 @@ const env = require('../config/env');
 // changes, every request still sees current data, not a stale snapshot
 // baked into a token that might not expire for days.
 function generateToken(userId) {
-  return jwt.sign({ id: String(userId) }, env.jwtSecret, { expiresIn: env.jwtExpiresIn, algorithm: 'HS256' });
+  return jwt.sign({ id: userId }, env.jwtSecret, { expiresIn: env.jwtExpiresIn, algorithm: 'HS256' });
 }
 
 function verifyToken(token) {
-  return jwt.verify(token, env.jwtSecret, { algorithms: ['HS256'] });
+  const decoded = jwt.verify(token, env.jwtSecret, { algorithms: ['HS256'] });
+  if (!Number.isFinite(decoded?.exp)) throw new Error('Invalid token expiry.');
+  return decoded;
 }
 
 module.exports = { generateToken, verifyToken };

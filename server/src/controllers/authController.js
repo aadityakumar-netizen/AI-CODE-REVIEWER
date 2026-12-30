@@ -11,7 +11,9 @@ function credentials(body, registering = false) {
   const { email, password } = body || {};
   if (typeof email !== 'string' || typeof password !== 'string') return null;
   const normalizedEmail = email.trim().toLowerCase();
-  if (!normalizedEmail || normalizedEmail.length > 254 || (registering && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) ||
+  if (!normalizedEmail || Buffer.byteLength(normalizedEmail, 'utf8') > 254 ||
+      /[\u0000-\u001f\u007f\s]/u.test(normalizedEmail) ||
+      (registering && !/^[^@]+@[^@]+\.[^@]+$/u.test(normalizedEmail)) ||
       !password.length || Buffer.byteLength(password, 'utf8') > (registering ? 72 : 1024)) return null;
   if (registering && [...password].length < 15) return null;
   return { email: normalizedEmail, password };

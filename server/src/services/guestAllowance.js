@@ -1,6 +1,5 @@
 const { createHmac } = require('node:crypto');
-const { isIP } = require('node:net');
-const { ipKeyGenerator } = require('express-rate-limit');
+const clientNetwork = require('./clientNetwork');
 const GuestQuota = require('../models/GuestQuota');
 const env = require('../config/env');
 
@@ -15,15 +14,9 @@ function dailyBudget() {
 }
 
 function networkIdentifier(req) {
-  // Vercel overwrites this header at its boundary; never trust a forwarded
-  // address supplied by a caller on a conventional Node deployment.
-  const ip = process.env.VERCEL === '1'
-    ? req.get('x-vercel-forwarded-for')?.trim()
-    : req.socket.remoteAddress;
-  if (!ip || !isIP(ip) || !env.jwtSecret) {
-    throw new Error('Guest quota identity is unavailable.');
-  }
-  return createHmac('sha256', env.jwtSecret).update(ipKeyGenerator(ip)).digest('hex');
+  const network = clientNetwork(req);
+  if (!network || !env.jwtSecret) throw new Error('Guest quota identity is unavailable.');
+  return createHmac('sha256', env.jwtSecret).update(network).digest('hex');
 }
 
 function scope(req, now = new Date()) {

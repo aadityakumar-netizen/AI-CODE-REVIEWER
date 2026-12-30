@@ -1,4 +1,5 @@
 const PublicError = require('../middleware/publicError');
+const { reserveOperation } = require('../middleware/rateLimiters');
 const mongoose = require('mongoose');
 const Review = require('../models/Review');
 const { generateReview } = require('../services/aiReviewService');
@@ -9,8 +10,7 @@ const validateAIOutput = require('../utils/validateAIOutput');
 async function createReview(req, res, next) {
   try {
     if (!req.user || !req.user.id) {
-      const error = new PublicError('User authentication is required.', 401);
-      return next(error);
+      return next(new PublicError('User authentication is required.', 401));
     }
 
     const { language, sourceCode } = req.body;
@@ -80,6 +80,8 @@ async function suggestCode(req, res, next) {
     }
 
     claimed = true;
+    if (!await reserveOperation(req, res, 'review', () =>
+      Review.updateOne(claim, { $unset: { suggestionStartedAt: 1 } }, { timestamps: false }).catch(() => {}))) return;
     const suggestion = await generateSuggestedCode(review);
     const saved = await Review.updateOne(claim, {
       $set: suggestion, $unset: { suggestionStartedAt: 1 },
@@ -102,8 +104,7 @@ async function getReviews(req, res, next) {
   res.set('Cache-Control', 'private, no-store');
   try {
     if (!req.user || !req.user.id) {
-      const error = new PublicError('User authentication is required.', 401);
-      return next(error);
+      return next(new PublicError('User authentication is required.', 401));
     }
 
     const reviews = await Review.find({
@@ -147,8 +148,7 @@ async function getHistoryPage(req, res) {
 async function getReviewById(req, res, next) {
   try {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
-      const error = new PublicError('Invalid review ID.', 400);
-      return next(error);
+      return next(new PublicError('Invalid review ID.', 400));
     }
 
     const review = await Review.findOne({
@@ -157,8 +157,7 @@ async function getReviewById(req, res, next) {
     });
 
     if (!review) {
-      const error = new PublicError('Review not found.', 404);
-      return next(error);
+      return next(new PublicError('Review not found.', 404));
     }
 
     res.status(200).json({
@@ -173,8 +172,7 @@ async function getReviewById(req, res, next) {
 async function deleteReview(req, res, next) {
   try {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
-      const error = new PublicError('Invalid review ID.', 400);
-      return next(error);
+      return next(new PublicError('Invalid review ID.', 400));
     }
 
     const review = await Review.findOneAndDelete({
@@ -183,8 +181,7 @@ async function deleteReview(req, res, next) {
     });
 
     if (!review) {
-      const error = new PublicError('Review not found.', 404);
-      return next(error);
+      return next(new PublicError('Review not found.', 404));
     }
 
     res.status(200).json({
