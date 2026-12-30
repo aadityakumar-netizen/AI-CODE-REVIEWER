@@ -7,20 +7,20 @@ export function createReview(data) {
   });
 }
 
-export function getReviews() {
-  return request('/reviews');
+export function getReviews(signal) {
+  return request('/reviews', { signal, cache: 'no-store' });
 }
 
 export function getReviewAnalytics(filters, signal) {
   return request('/reviews/analytics?' + new URLSearchParams(filters).toString(), { cache: 'no-store', signal });
 }
 
-export function getReviewById(id) {
-  return request(`/reviews/${id}`);
+export function getReviewById(id, signal) {
+  return request(`/reviews/${encodeURIComponent(id)}`, { signal, cache: 'no-store' });
 }
 
 export function deleteReview(id) {
-  return request(`/reviews/${id}`, {
+  return request(`/reviews/${encodeURIComponent(id)}`, {
     method: 'DELETE',
   });
 }
