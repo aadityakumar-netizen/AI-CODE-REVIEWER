@@ -27,7 +27,7 @@ function ScoreTrend({ trend }) {
     {!points.length ? <Empty>No scored reviews in this selection.</Empty> : <figure className="trend-figure">
       <div className="trend-chart">
         <div className="trend-axis" aria-hidden="true"><span>100</span><span>50</span><span>0</span></div>
-        <div className="trend-scroll">
+        <div className="trend-scroll" tabIndex={0} role="region" aria-label="Score trend periods, scroll horizontally to see more">
           <div className="trend-bars" style={{gridTemplateColumns:`repeat(${points.length}, minmax(48px, 1fr))`}}>
             {points.map(point => <div className="trend-column" key={point.period}
               aria-label={`${periodLabel(point.period,granularity)}: score ${point.averageScore} out of 100, ${point.reviewCount} reviews`}
@@ -174,26 +174,29 @@ function DashboardPage() {
   return <div className="dashboard-page">
     <header className="dashboard-header">
       <div><h1>Developer analytics</h1><p className="dashboard-subtitle">Understand recurring findings, track review scores, and focus your learning.</p></div>
-      <div className="dashboard-actions"><Link className="dashboard-secondary-button" to="/github">GitHub</Link><Link className="dashboard-primary-button" to="/">New review</Link></div>
+      <div className="dashboard-actions"><Link className="dashboard-secondary-button" to="/history">View history</Link><Link className="dashboard-primary-button" to="/">New review</Link></div>
     </header>
     <div className="analytics-filters" aria-label="Analytics filters">
-      <label>Date range<select value={filters.range} onChange={event=>changeFilter('range',event.target.value)}>
+      <label>Date range<select aria-label="Date range" value={filters.range} onChange={event=>changeFilter('range',event.target.value)}>
         <option value="all">All time</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option>
       </select></label>
-      <label>Language<select value={filters.language} onChange={event=>changeFilter('language',event.target.value)}>
+      <label>Language<select aria-label="Language" value={filters.language} onChange={event=>changeFilter('language',event.target.value)}>
         <option value="all">All languages</option>{LANGUAGES.map(language=><option key={language} value={language}>{languageLabel(language)}</option>)}
       </select></label>
-      <label>Scoring method<select value={filters.mode} onChange={event=>changeFilter('mode',event.target.value)}>
+      <label>Scoring method<select aria-label="Scoring method" value={filters.mode} onChange={event=>changeFilter('mode',event.target.value)}>
         <option value="all">All methods</option>{MODES.map(mode=><option key={mode} value={mode}>{modeLabel(mode)}</option>)}
       </select></label>
-      <button className="dashboard-secondary-button" type="button" onClick={refresh} disabled={status==='loading'}>Refresh</button>
+      <div className="analytics-filter-actions">
+        <button className="dashboard-secondary-button" type="button" onClick={refresh} disabled={status==='loading'}>Refresh</button>
+        {hasFilters && <button className="dashboard-secondary-button" type="button" onClick={resetFilters}>Clear filters</button>}
+      </div>
     </div>
     {status==='loading' && <div className="dashboard-state" role="status">Loading developer analytics…</div>}
     {status==='error' && <div className="dashboard-state dashboard-error" role="alert"><p>{error || 'Could not load analytics.'}</p><button type="button" className="dashboard-secondary-button" onClick={refresh}>Try again</button></div>}
     {status==='ready' && data && (data.summary.reviewCount === 0 ? <section className="dashboard-state dashboard-empty">
       <h2>{hasFilters ? 'No matching reviews' : 'Your learning dashboard starts with a review'}</h2>
       <p>{hasFilters ? 'Try a different date range, language or scoring method.' : 'Review code on the website or in VS Code to build your private analytics over time.'}</p>
-      <div className="dashboard-actions">{hasFilters && <button type="button" className="dashboard-secondary-button" onClick={resetFilters}>Clear filters</button>}<Link className="dashboard-primary-button" to="/">Start a review</Link></div>
+      {!hasFilters && <div className="dashboard-actions"><Link className="dashboard-primary-button" to="/">Start a review</Link></div>}
     </section> : <>
       {data.coverage.truncated && <p className="analytics-notice" role="status">Showing the latest {data.coverage.limit.toLocaleString()} matching saved reviews. Older reviews are excluded from these metrics.</p>}
       <section className="dashboard-stats">
@@ -202,11 +205,11 @@ function DashboardPage() {
         <Stat label="Best score" value={scoreLabel(data.summary.bestScore)} note="Within selected filters"/>
         <Stat label="Findings per review" value={data.summary.findingsPerReview ?? '—'} note={`${data.summary.findingCount} total findings`}/>
       </section>
-      <ScoreTrend trend={data.trend}/>
+      <div className="dashboard-grid dashboard-overview-grid"><ScoreTrend trend={data.trend}/><FindingsOverview data={data}/></div>
       <Recommendations recommendations={data.recommendations}/>
-      <div className="dashboard-grid"><RecurringIssues data={data}/><FindingsOverview data={data}/></div>
+      <div className="dashboard-grid"><RecurringIssues data={data}/><QualityOverview data={data}/></div>
       <Progress rows={data.progress}/>
-      <div className="dashboard-grid"><QualityOverview data={data}/><RecentReviews rows={data.recent}/></div>
+      <RecentReviews rows={data.recent}/>
     </>)}
     <footer className="analytics-footer">Private to your account. Includes saved website and VS Code reviews only; guest and automatic pull request reviews are not saved in History. Analytics are computed from existing review metadata, without another AI call.</footer>
   </div>;
