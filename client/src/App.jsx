@@ -1,19 +1,20 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 
 import Layout from './components/Layout';
 import ProtectedRoute from './components/ProtectedRoute';
-
-import LoginPage from './pages/LoginPage';
-import RegisterPage from './pages/RegisterPage';
-import ReviewPage from './pages/ReviewPage';
-import HistoryPage from './pages/HistoryPage';
-import DashboardPage from './pages/DashboardPage';
-import GitHubPage from './pages/GitHubPage';
-import VSCodePage from './pages/VSCodePage';
-import LandingPage from './pages/LandingPage';
-import ReviewComparisonPage from './pages/ReviewComparisonPage';
 import LoadingState from './components/LoadingState';
 import { useAuth } from './context/AuthContext';
+
+const LoginPage = lazy(() => import('./pages/LoginPage'));
+const RegisterPage = lazy(() => import('./pages/RegisterPage'));
+const ReviewPage = lazy(() => import('./pages/ReviewPage'));
+const HistoryPage = lazy(() => import('./pages/HistoryPage'));
+const DashboardPage = lazy(() => import('./pages/DashboardPage'));
+const GitHubPage = lazy(() => import('./pages/GitHubPage'));
+const VSCodePage = lazy(() => import('./pages/VSCodePage'));
+const LandingPage = lazy(() => import('./pages/LandingPage'));
+const ReviewComparisonPage = lazy(() => import('./pages/ReviewComparisonPage'));
 
 function EntryPage() {
   const { user, authLoading } = useAuth();
@@ -28,6 +29,7 @@ function App() {
   return (
     <BrowserRouter>
       <Layout>
+        <Suspense fallback={<LoadingState label="Loading page…" />}>
         <Routes>
           {/* Public routes */}
           <Route path="/login" element={<LoginPage />} />
@@ -46,6 +48,7 @@ function App() {
             <Route path="/history/compare" element={<ReviewComparisonPage />} />
           </Route>
         </Routes>
+        </Suspense>
       </Layout>
     </BrowserRouter>
   );

@@ -138,7 +138,7 @@ async function generateReview({ language, sourceCode, singleAttempt = false, cha
   if (!singleAttempt && !review.improvedCode && review.issues.length) {
     try {
       const suggestion = await generateSuggestedCode(
-        { language, sourceCode, issues: review.issues, complexity: review.complexity }, provider, { afterReview: true }
+        { language, sourceCode, issues: review.issues, complexity: review.complexity }, provider, { afterReview: true, originalAnalysis: analysis }
       );
       Object.assign(review, suggestion);
     } catch (error) {

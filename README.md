@@ -174,6 +174,15 @@ The private dashboard aggregates saved website and VS Code reviews without makin
 
 Analytics are computed from metadata for the latest 1,000 matching saved reviews, with an explicit warning if older records are excluded. The authenticated endpoint selects only scores, dates, languages and structured issue metadata; it does not return source code or raw model explanations. Guest and automated pull request results are not persisted in History and are therefore excluded. Existing review records and scoring are not modified.
 
+### Performance and scalability
+
+- Page-level lazy imports load the editor, analytics, History, GitHub and other modules only when their routes are visited. Monaco and report PDF generation remain lazy.
+- History requests 12 metadata records per page; saved-review comparison requests 30. Search, language/finding filters and sorting apply to the full authenticated account, not just loaded pages. Both can load additional pages, and deep-linked comparison selections can be looked up independently. The new history endpoint caps page size at 50 and excludes source, suggested code, full issue explanations and score breakdowns. Full reports are fetched only when opened.
+- The legacy list endpoint remains available for old API clients. Page offsets can shift if saved records change concurrently; the web UI deduplicates loaded IDs and starts over after filter changes or deletion. A reload refreshes the list.
+- Suggested-code retries reuse the original static scan within that request; candidate validation still runs independently. No cross-account or persistent source-code cache is introduced, and AI request budgets are unchanged.
+- Production-build measurements (same source baseline and Vite build options): initial landing JS + CSS gzip estimate falls from 132.93 kB to about 85.14 kB (36% smaller), counting the entry, landing route and all static chunk dependencies. This measures asset size, not end-to-end network or AI response latency. Full-provider and production load testing remain separate tasks.
+
+
 ### Hybrid static analysis + AI
 
 - JavaScript and TypeScript: 29 curated ESLint rules (with the TypeScript parser for TS/TSX) detect common correctness, security and code-quality problems. Findings include rule IDs, source locations and deterministic explanations.
@@ -623,7 +632,8 @@ Authorization: Bearer <token>
 | GET | `/api/guest-reviews/allowance` | Read guest allowance for the current network | No |
 | POST | `/api/guest-reviews` | Create a transient guest review | No |
 | POST | `/api/reviews` | Create and save an AI review | Yes |
-| GET | `/api/reviews` | Retrieve review history | Yes |
+| GET | `/api/reviews` | Legacy unpaginated review history (compatibility) | Yes |
+| GET | `/api/reviews/history` | Paginated, private review metadata; `page`, `limit` (1–50), `query`, `language`, `severity`, `sort`, optional `include` review ID | Yes |
 | GET | `/api/reviews/analytics` | Private aggregated developer analytics; optional `range` (7, 30, 90, all), `language`, `mode` filters | Yes |
 | GET | `/api/reviews/:id` | Retrieve a specific review | Yes |
 | POST | `/api/reviews/:id/suggested-code` | Generate suggested code | Yes |

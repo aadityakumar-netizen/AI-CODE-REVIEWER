@@ -7,8 +7,9 @@ export function createReview(data) {
   });
 }
 
-export function getReviews(signal) {
-  return request('/reviews', { signal, cache: 'no-store' });
+export function getHistoryPage(filters, page, limit, include, signal) {
+  const params = new URLSearchParams({ ...filters, page, limit, ...(include ? { include } : {}) });
+  return request('/reviews/history?' + params.toString(), { signal, cache: 'no-store' });
 }
 
 export function getReviewAnalytics(filters, signal) {
