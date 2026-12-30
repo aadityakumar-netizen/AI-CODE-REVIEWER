@@ -928,3 +928,9 @@ If you find this project useful, consider giving the
 repository a star.
 
 </div>
+
+### Compare review versions and get started
+
+New visitors see the product introduction at `/` (also available at `/home`); signed-in visitors open the editor at `/review`. The direct editor remains available to everyone and the sample button loads code without submitting an AI request.
+
+After a review, select **Review revised code**, edit the same snippet and submit a new review to compare the reports. Applying selected suggested changes also establishes a comparison baseline. This comparison is kept in the current editor session; signed-in users can independently select two saved versions under **History → Compare reviews**. Only compare versions of the same file/snippet. Findings are matched conservatively by recorded identity and, for repeated findings, unique source lines. “No longer reported” is not proof of a fix. Score differences require compatible recorded scoring methods and analysis coverage.

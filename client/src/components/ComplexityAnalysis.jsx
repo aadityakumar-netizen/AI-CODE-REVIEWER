@@ -66,7 +66,7 @@ function ComplexityAnalysis({ review, suggestion }) {
   const inHistory = useMatch('/history');
   const { complexity, language, sourceCode } = review;
   const reopen = inHistory && sourceCode && Object.hasOwn(LANGUAGE_LABELS, language) && (
-    <Link className="complexity-link" to="/" state={{ language, sourceCode }}>Open in Review</Link>
+    <Link className="complexity-link" to="/review" state={{ language, sourceCode }}>Open in Review</Link>
   );
 
   if (!complexity?.scope) {

@@ -84,3 +84,14 @@ a {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Keep muted copy readable against all dark application surfaces. */
+:root { --color-text-muted: #a4a9b8; }
+.skip-to-content { position:absolute; z-index:1000; left:16px; top:8px; transform:translateY(-160%); padding:10px 16px; border-radius:6px; background:var(--color-accent); color:var(--color-accent-text); font-weight:700; text-decoration:none; }
+.skip-to-content:focus { transform:translateY(0); }
+.content:focus { outline:none; }
+@media(max-width:600px) {
+  .navigation-toggle,.auth-nav-link,.auth-nav-button,.account-summary,.nav-link { min-height:44px; display:inline-flex; align-items:center; }
+  .draft-tool-row button,.history-secondary,.history-primary { min-height:44px; }
+  .review-page,.history-page,.dashboard-page,.github-page { min-width:0; overflow-wrap:anywhere; }
+}

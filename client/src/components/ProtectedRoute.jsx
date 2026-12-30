@@ -1,3 +1,4 @@
+import LoadingState from './LoadingState';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
@@ -7,9 +8,7 @@ function ProtectedRoute() {
 
   if (authLoading) {
     return (
-      <div className="auth-loading">
-        Checking your session...
-      </div>
+      <LoadingState label="Checking your session…" />
     );
   }
 

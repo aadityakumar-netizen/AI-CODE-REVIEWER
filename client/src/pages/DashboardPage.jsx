@@ -1,3 +1,4 @@
+import LoadingState from '../components/LoadingState';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getReviewAnalytics } from '../services/reviewService';
@@ -174,7 +175,7 @@ function DashboardPage() {
   return <div className="dashboard-page">
     <header className="dashboard-header">
       <div><h1>Developer analytics</h1><p className="dashboard-subtitle">Understand recurring findings, track review scores, and focus your learning.</p></div>
-      <div className="dashboard-actions"><Link className="dashboard-secondary-button" to="/history">View history</Link><Link className="dashboard-primary-button" to="/">New review</Link></div>
+      <div className="dashboard-actions"><Link className="dashboard-secondary-button" to="/history">View history</Link><Link className="dashboard-primary-button" to="/review">New review</Link></div>
     </header>
     <div className="analytics-filters" aria-label="Analytics filters">
       <label>Date range<select aria-label="Date range" value={filters.range} onChange={event=>changeFilter('range',event.target.value)}>
@@ -191,12 +192,12 @@ function DashboardPage() {
         {hasFilters && <button className="dashboard-secondary-button" type="button" onClick={resetFilters}>Clear filters</button>}
       </div>
     </div>
-    {status==='loading' && <div className="dashboard-state" role="status">Loading developer analytics…</div>}
+    {status==='loading' && <LoadingState label="Loading developer analytics…" variant="analytics" />}
     {status==='error' && <div className="dashboard-state dashboard-error" role="alert"><p>{error || 'Could not load analytics.'}</p><button type="button" className="dashboard-secondary-button" onClick={refresh}>Try again</button></div>}
     {status==='ready' && data && (data.summary.reviewCount === 0 ? <section className="dashboard-state dashboard-empty">
       <h2>{hasFilters ? 'No matching reviews' : 'Your learning dashboard starts with a review'}</h2>
       <p>{hasFilters ? 'Try a different date range, language or scoring method.' : 'Review code on the website or in VS Code to build your private analytics over time.'}</p>
-      {!hasFilters && <div className="dashboard-actions"><Link className="dashboard-primary-button" to="/">Start a review</Link></div>}
+      {!hasFilters && <div className="dashboard-actions"><Link className="dashboard-primary-button" to="/review">Start a review</Link></div>}
     </section> : <>
       {data.coverage.truncated && <p className="analytics-notice" role="status">Showing the latest {data.coverage.limit.toLocaleString()} matching saved reviews. Older reviews are excluded from these metrics.</p>}
       <section className="dashboard-stats">

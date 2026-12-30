@@ -8,12 +8,12 @@ import { useAuth } from '../context/AuthContext';
 import './Layout.css';
 
 const PUBLIC_LINKS = [
-  { to: '/', label: 'Review' },
+  { to: '/review', label: 'Review' },
   { to: '/github', label: 'GitHub' },
   { to: '/vscode', label: 'VS Code' },
 ];
 const ACCOUNT_LINKS = [
-  { to: '/', label: 'Review' },
+  { to: '/review', label: 'Review' },
   { to: '/dashboard', label: 'Dashboard' },
   { to: '/history', label: 'History' },
   { to: '/github', label: 'GitHub' },
@@ -58,7 +58,7 @@ function Navigation({ user, onLogout, authLoading }) {
 
   return <header className="topbar" ref={headerRef}>
     <div className="topbar-inner">
-      <Link to="/" className="brand" onClick={closeNavigation}>
+      <Link to="/home" className="brand" onClick={closeNavigation}>
         <img src="/favicon.svg" className="brand-logo" alt="" width="30" height="30" />
         <span>AI Code Reviewer</span>
       </Link>
@@ -100,9 +100,15 @@ function Layout({ children }) {
   const { user, authLoading, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const widthClass = location.pathname === '/' ? ' layout-review'
-    : ['/history', '/dashboard', '/github'].includes(location.pathname) ? ' layout-wide' : '';
+  const widthClass = location.pathname === '/review' ? ' layout-review'
+    : ['/history', '/history/compare', '/dashboard', '/github', '/', '/home'].includes(location.pathname) ? ' layout-wide' : '';
 
+  useEffect(() => {
+    const titles = { '/': 'AI Code Reviewer', '/home': 'AI Code Reviewer', '/review': 'Review code', '/history': 'Review history', '/history/compare': 'Compare reviews', '/dashboard': 'Developer analytics', '/github': 'GitHub integration', '/vscode': 'VS Code extension', '/login': 'Sign in', '/register': 'Create account' };
+    const title = titles[location.pathname] || 'AI Code Reviewer';
+    document.title = title === 'AI Code Reviewer' ? title : title + ' | AI Code Reviewer';
+    window.scrollTo(0, 0);
+  }, [location.pathname]);
   useEffect(() => startHealthMonitor(checkHealth, setBackendStatus), []);
 
   function handleLogout() {
@@ -112,9 +118,10 @@ function Layout({ children }) {
 
   return (
     <div className={`layout${widthClass}`}>
+      <a href="#main-content" className="skip-to-content" onClick={event => { event.preventDefault(); document.getElementById("main-content")?.focus(); }}>Skip to content</a>
       <Navigation key={location.pathname + (user ? ':account' : ':guest')} user={user} onLogout={handleLogout} authLoading={authLoading} />
 
-      <main className="content" id="main-content">
+      <main className="content" id="main-content" tabIndex={-1}>
         <div role="status" aria-live="polite" aria-atomic="true">
           {(backendStatus === 'disconnected' || backendStatus === 'reconnecting') && (
             <div className="service-notice">

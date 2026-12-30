@@ -94,7 +94,7 @@ function LoginPage() {
           Don't have an account?{' '}
           <Link to="/register" state={{ from: destination }}>Create one</Link>
         </p>
-        <p className="auth-switch"><Link to="/">Try a guest review</Link></p>
+        <p className="auth-switch"><Link to="/review">Try a guest review</Link></p>
       </div>
     </div>
   );

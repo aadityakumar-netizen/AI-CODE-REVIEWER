@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { getReviews, getReviewById, deleteReview } from '../services/reviewService';
 import ReviewResult from '../components/ReviewResult';
+import LoadingState from '../components/LoadingState';
 import { languageLabel, scoreLabel } from '../utils/analyticsFormatting';
 import { LANGUAGE_LABELS } from '../utils/languageMismatch';
 import { HISTORY_DEFAULTS, HISTORY_PAGE_SIZE, filterHistory, findingCounts, reviewDateLabel } from '../utils/historyFilters';
@@ -96,8 +97,8 @@ function SavedReview({ review, onDelete, onBack }) {
         <h2>{languageLabel(review.language)} review</h2>
         <span>{reviewDateLabel(review.createdAt)}</span>
       </div>
-      <button type="button" className="history-secondary history-danger" ref={deleteRef}
-        disabled={confirming || deleting} onClick={() => setConfirming(true)}>Delete review</button>
+      <div className="history-detail-actions"><Link className="history-secondary" to={'/history/compare?after=' + encodeURIComponent(review._id)}>Compare with earlier review</Link><button type="button" className="history-secondary history-danger" ref={deleteRef}
+        disabled={confirming || deleting} onClick={() => setConfirming(true)}>Delete review</button></div>
     </div>
     {confirming && <div className="history-confirm" role="group" aria-label="Confirm permanent deletion">
       <div><strong>Delete this saved review?</strong><p>This permanently removes its report and its contribution to your analytics.</p></div>
@@ -219,18 +220,18 @@ function HistoryPage() {
   return <div className="history-page">
     <header className="history-header">
       <div><h1>Review history</h1><p>Search and revisit your saved code reviews.</p></div>
-      <Link className="history-primary" to="/">New review</Link>
+      <div className="history-detail-actions"><Link className="history-secondary" to="/history/compare">Compare reviews</Link><Link className="history-primary" to="/review">New review</Link></div>
     </header>
 
     <div className={`history-layout${selectedId ? ' history-has-selection' : ''}`}>
       <section className="history-list-pane" ref={listRef} tabIndex={-1} aria-label="Saved review list">
         <HistoryFilters filters={filters} onChange={onChangeFilter} onReset={reset} />
-        {status === 'loading' && <div className="history-state" role="status">Loading saved reviews…</div>}
+        {status === 'loading' && <LoadingState label="Loading saved reviews…" />}
         {status === 'error' && <div className="history-state" role="alert"><p>{error || 'Could not load history.'}</p><button type="button" className="history-secondary" onClick={retryList}>Try again</button></div>}
         {status === 'ready' && <>
           <div className="history-list-heading"><h2>Saved reviews</h2><span role="status">{filtered.length} of {reviews.length}</span></div>
           {!reviews.length ? <div className="history-state">
-            <h3>No reviews yet</h3><p>Complete a review while signed in to build your history.</p><Link className="history-primary" to="/">Start a review</Link>
+            <h3>No reviews yet</h3><p>Complete a review while signed in to build your history.</p><Link className="history-primary" to="/review">Start a review</Link>
           </div> : !filtered.length ? <div className="history-state">
             <h3>No matching reviews</h3><p>Try different search terms or filters.</p><button type="button" className="history-secondary" onClick={reset}>Clear filters</button>
           </div> : <div className="review-list">
@@ -243,7 +244,7 @@ function HistoryPage() {
         {!selectedId ? <div className="history-state history-placeholder"><h2>Select a review</h2><p>Choose a saved review to inspect its findings, score, complexity and suggested code.</p></div> : <>
           <button type="button" className="history-secondary history-mobile-back" onClick={backToList}>‹ Back to history</button>
           {selectedOutsideFilters && <p className="history-filter-notice">This review is outside the current filters. <button type="button" onClick={reset}>Reset filters</button></p>}
-          {!selectedDetail ? <div className="history-state" role="status">Loading review…</div> : selectedDetail.error ?
+          {!selectedDetail ? <LoadingState label="Loading review…" variant="report" /> : selectedDetail.error ?
             <div className="history-state" role="alert"><h2>Could not open review</h2><p>{selectedDetail.error}</p><div className="history-state-actions"><button type="button" className="history-secondary" onClick={() => setDetailRevision(old => old + 1)}>Try again</button><button type="button" className="history-secondary" onClick={backToList}>Close review</button></div></div> :
             <SavedReview key={selectedId} review={selectedDetail.review} onDelete={deleted} onBack={backToList} />}
         </>}
