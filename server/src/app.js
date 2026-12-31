@@ -9,10 +9,16 @@ const isAllowedOrigin = require('./config/cors');
 const errorHandler = require('./middleware/errorHandler');
 const notFound = require('./middleware/notFound');
 const PublicError = require('./middleware/publicError');
+const { requestMonitoring, recordApiError } = require('./services/observability');
+const { checkReadiness } = require('./services/readiness');
 const { generalLimiter } = require('./middleware/rateLimiters');
 
 const app = express();
 
+app.use((req, res, next) => {
+  if (/^\/api(?:\/|$)/i.test(req.path)) return requestMonitoring(req, res, next);
+  next();
+});
 app.use(helmet());
 app.use('/api', (req, res, next) => {
   res.set('Cache-Control', 'private, no-store');
@@ -21,6 +27,7 @@ app.use('/api', (req, res, next) => {
 
 app.use(
   cors({
+    exposedHeaders: ['X-Request-Id'],
     origin: (origin, callback) => {
       if (isAllowedOrigin(origin, env)) return callback(null, true);
       return callback(new PublicError('CORS origin not allowed.', 403));
@@ -38,6 +45,16 @@ app.get('/api/health', (req, res) => {
 
 // Health polling is cheap and should not consume review/API rate limits.
 app.use(generalLimiter);
+
+// A separate database readiness probe; no review, credentials or quota usage.
+app.get('/api/ready', async (req, res) => {
+  const ready = await checkReadiness();
+  if (!ready) recordApiError('database_unavailable', 503);
+  res.status(ready ? 200 : 503).json({
+    success: ready,
+    message: ready ? 'Service is ready.' : 'Service is temporarily unavailable.',
+  });
+});
 app.use(express.json({ limit: '1mb' }));
 
 // Ensure MongoDB is connected before database-dependent API routes.

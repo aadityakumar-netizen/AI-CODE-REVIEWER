@@ -1,5 +1,6 @@
 const PublicError = require('./publicError');
 const ReviewError = require('../services/reviewError');
+const { recordApiError } = require('../services/observability');
 
 function errorHandler(err, req, res, next) {
   if (res.headersSent) return next(err);
@@ -26,8 +27,12 @@ function errorHandler(err, req, res, next) {
   }
 
   // Do not log request bodies, credentials, database errors or provider replies.
-  // Fixed status-only diagnostics are sufficient for aggregate error monitoring.
-  if (statusCode >= 500) console.error('API request failed:', statusCode);
+  // Fixed categories and status codes correlate with the request log.
+  if (statusCode >= 500) {
+    const kind = err instanceof ReviewError ? 'review_failure' :
+      err instanceof PublicError ? 'public_error' : 'unexpected';
+    recordApiError(kind, statusCode);
+  }
   res.status(statusCode).json({ success: false, message });
 }
 

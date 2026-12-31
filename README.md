@@ -650,6 +650,7 @@ Authorization: Bearer <token>
 | Method | Endpoint | Description | Auth |
 |---|---|---|---|
 | GET | `/api/health` | API process health check (not a database readiness check) | No |
+| GET | `/api/ready` | Bounded MongoDB connectivity check (200 ready, 503 unavailable); short per-instance cache | No |
 
 ### Example Review Request
 
@@ -892,6 +893,16 @@ verify the guest allowance endpoint, one guest review, and existing account
 login/history. Do not exhaust real production quotas just to test limits.
 
 ---
+
+### Production monitoring
+
+- **API signals:** structured `api_request` logs hold a random server-generated request ID, fixed route label, method, HTTP status, elapsed milliseconds and completion/abort outcome. Look for `X-Request-Id` in API response headers to correlate a specific request. Successful liveness polls are not logged by the application.
+- **Errors:** `api_error` records fixed categories for server errors handled by the API; request logs also capture failures returned directly by handlers.
+- **AI provider usage:** `ai_provider` records each provider invocation, including retries, network-attempt status, HTTP status, outcome, latency and reported token counts when available. Unknown counts are null, not estimates; this is not a billing ledger. Model success does not necessarily mean the review passed validation.
+- **Availability:** [Production availability](https://github.com/aadityakumar-netizen/AI-CODE-REVIEWER/actions/workflows/availability.yml) checks the public frontend, API liveness and MongoDB readiness hourly (and on manual dispatch). Failed probes retry once; persistent failures fail the workflow. GitHub scheduling is best effort and notifications depend on account settings. It does not invoke the AI provider or use review allowances.
+- **Privacy:** application monitoring does not record source code, prompts, responses, account identifiers, IP addresses, raw URLs, secrets or raw errors. No additional monitoring vendor, database collection or keys are required.
+
+Open the backend project in Vercel and select **Logs**; search for `api_request`, `api_error`, `ai_provider` or the request ID. Log retention and platform alerts depend on your hosting plan and configuration. The readiness endpoint verifies database connectivity, not upstream AI availability, and can briefly return a cached result.
 
 ## Known Limitations
 

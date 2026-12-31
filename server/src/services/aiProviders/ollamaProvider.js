@@ -2,10 +2,13 @@ const env = require('../../config/env');
 const ReviewError = require('../reviewError');
 const { hasCompleteSuggestion } = require('../suggestionComparison');
 
-async function complete(prompt, { mode = 'full', timeoutMs = 180000 } = {}) {
+const { observeProvider, ollamaUsage } = require('../observability');
+
+async function perform(prompt, { mode = 'full', timeoutMs = 180000 }, measurement) {
   const signal = AbortSignal.timeout(timeoutMs);
 
   try {
+    measurement.attempted = true;
     const response = await fetch(`${env.ollamaBaseUrl}/api/generate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -22,11 +25,13 @@ async function complete(prompt, { mode = 'full', timeoutMs = 180000 } = {}) {
       }),
     });
 
+    measurement.httpStatus = response.status;
     if (!response.ok) {
       throw new ReviewError(`Ollama request failed (HTTP ${response.status}).`, 502, response.status >= 500);
     }
 
     const data = await response.json();
+    measurement.usage = ollamaUsage(data);
     const result = typeof data.response === 'string' ? data.response.trim() : '';
 
     if (!result || (data.done_reason === 'length' && !hasCompleteSuggestion(result, mode))) {
@@ -42,6 +47,10 @@ async function complete(prompt, { mode = 'full', timeoutMs = 180000 } = {}) {
     if (error instanceof ReviewError) throw error;
     throw new ReviewError('Could not reach Ollama. Check that it is running.', 503);
   }
+}
+
+async function complete(prompt, options = {}) {
+  return observeProvider('ollama', options.mode ?? 'full', measurement => perform(prompt, options, measurement));
 }
 
 module.exports = { complete };
