@@ -934,6 +934,10 @@ and are not necessarily implemented in the current version.
 
 ### Aditya Kumar
 
+[Portfolio](https://aditya-portfolio-six-silk.vercel.app/)
+
+Copyright © 2026 Aditya Kumar for original contributions to AI Code Reviewer. See [COPYRIGHT.md](COPYRIGHT.md) for attribution and third-party notices. Existing license terms are unchanged.
+
 **MERN Stack Developer | Aspiring Software Development Engineer**
 
 Passionate about full-stack development, artificial intelligence,

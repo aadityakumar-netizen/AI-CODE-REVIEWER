@@ -1,6 +1,6 @@
 /* Shared application navigation. The header stays in the same position
    and has the same width across every route. */
-.layout { min-height: 100vh; }
+.layout { min-height: 100vh; display: flex; flex-direction: column; }
 .topbar { border-bottom: 1px solid var(--color-border); background: var(--color-surface); }
 .topbar-inner { display: flex; align-items: center; justify-content: space-between; gap: 24px; max-width: 1480px; min-height: 70px; margin: 0 auto; padding: 12px 24px; }
 .brand { display: inline-flex; align-items: center; gap: 10px; flex-shrink: 0; color: var(--color-text); text-decoration: none; font-weight: 650; font-size: 16px; letter-spacing: -.01em; white-space: nowrap; }
@@ -65,7 +65,7 @@
 }
 
 
-.content { max-width: 1080px; margin: 0 auto; padding: var(--space-5) var(--space-4); }
+.content { flex: 1 0 auto; width: 100%; min-width: 0; max-width: 1080px; margin: 0 auto; padding: var(--space-5) var(--space-4); }
 .layout-review .content { max-width: 1480px; }
 .layout-wide .content { max-width: 1328px; }
 @media (max-width: 900px) {
@@ -85,3 +85,9 @@
   .topbar-inner { padding-inline: 12px; }
   .brand { font-size: 14px; gap: 7px; }
 }
+
+/* A normal-flow creator credit, never a fixed overlay on the editor. */
+.creator-footer { border-top: 1px solid var(--color-border); padding: 11px 16px; color: var(--color-text-muted); font-size: 12px; text-align: center; line-height: 1.65; }
+.creator-footer p { margin: 0; overflow-wrap: anywhere; }
+.creator-footer a { color: var(--color-accent); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.creator-footer a:hover { color: var(--color-text); }

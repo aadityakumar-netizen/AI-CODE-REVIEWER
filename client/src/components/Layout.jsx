@@ -140,6 +140,9 @@ function Layout({ children }) {
         </div>
         {children}
       </main>
+      <footer className="creator-footer">
+        <p>© 2026 AI Code Reviewer · Designed &amp; Developed by <a href="https://aditya-portfolio-six-silk.vercel.app/" target="_blank" rel="noopener noreferrer">Aditya Kumar</a></p>
+      </footer>
     </div>
   );
 }

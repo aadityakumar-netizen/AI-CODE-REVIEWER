@@ -17,7 +17,7 @@
     "mongodb",
     "ai-code-review"
   ],
-  "author": "",
+  "author": "Aditya Kumar (https://aditya-portfolio-six-silk.vercel.app/)",
   "license": "ISC",
   "dependencies": {
     "@babel/parser": "^7.29.8",
