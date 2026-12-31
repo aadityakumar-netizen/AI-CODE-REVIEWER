@@ -27,6 +27,7 @@ jobs:
         run: |
           cmp client/public/ai-code-review.yml .github/workflows/ai-code-review.yml
           python3 tests/pr_workflow_test.py
+          python3 tests/availability_probe_test.py
 
       - name: Test VS Code extension
         working-directory: extension

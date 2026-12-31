@@ -1,0 +1,25 @@
+name: Production availability
+
+on:
+  schedule:
+    # Avoid the top-of-hour scheduling peak.
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-availability
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check public frontend, API and database readiness
+        run: python3 scripts/check-availability.py

@@ -3,7 +3,9 @@ const { reviewSchema } = require('../reviewFormat');
 const { hasCompleteSuggestion } = require('../suggestionComparison');
 const ReviewError = require('../reviewError');
 
-async function complete(prompt, { mode = 'full', timeoutMs = 90000, compare = false } = {}) {
+const { observeProvider, geminiUsage } = require('../observability');
+
+async function perform(prompt, { mode = 'full', timeoutMs = 90000, compare = false }, measurement) {
   if (!env.geminiApiKey) throw new ReviewError('The AI service is not configured.', 503);
 
   const model = env.geminiModel;
@@ -21,6 +23,7 @@ async function complete(prompt, { mode = 'full', timeoutMs = 90000, compare = fa
   const signal = AbortSignal.timeout(timeoutMs);
   let response, data;
   try {
+    measurement.attempted = true;
     response = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.geminiApiKey },
@@ -30,6 +33,7 @@ async function complete(prompt, { mode = 'full', timeoutMs = 90000, compare = fa
         generationConfig,
       }),
     });
+    measurement.httpStatus = response.status;
     data = await response.json().catch(error => {
       if (signal.aborted) throw error;
       return null;
@@ -41,6 +45,7 @@ async function complete(prompt, { mode = 'full', timeoutMs = 90000, compare = fa
     throw new ReviewError('Could not reach the AI service. Please try again later.', 503, true);
   }
 
+  measurement.usage = geminiUsage(data);
   if (!response.ok) {
     if (response.status === 429) {
       throw new ReviewError('The AI service has reached its usage limit. Please try again later.', 429);
@@ -68,6 +73,10 @@ async function complete(prompt, { mode = 'full', timeoutMs = 90000, compare = fa
   }
   if (!result) throw new ReviewError('The AI returned an empty review. Please try again.', 502, true);
   return result;
+}
+
+async function complete(prompt, options = {}) {
+  return observeProvider('gemini', options.mode ?? 'full', measurement => perform(prompt, options, measurement));
 }
 
 module.exports = { complete };
