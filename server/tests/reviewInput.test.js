@@ -3,6 +3,7 @@ const request = require('supertest');
 const app = require('../src/app');
 const { generateToken } = require('../src/utils/token');
 const Review = require('../src/models/Review');
+const quota = require('../src/services/securityQuota');
 const provider = require('../src/services/aiProviders')();
 
 const user = '507f1f77bcf86cd799439011';
@@ -11,6 +12,7 @@ const post = (language, sourceCode) => request(app).post('/api/reviews')
   .send({ language, sourceCode, confirmed: true });
 
 beforeEach(() => {
+  jest.spyOn(quota, 'reserve').mockResolvedValue({ allowed: true });
   jest.spyOn(provider, 'complete').mockResolvedValue('{"summary":"Reviewed","issues":[],"strengths":[]}');
   jest.spyOn(Review, 'create').mockImplementation(async value => value);
 });
@@ -33,6 +35,7 @@ test.each([
   expect(res.body.success).toBe(false);
   expect(res.body.message).toBeTruthy();
   expect(res.body.data).toBeUndefined();
+  expect(quota.reserve).not.toHaveBeenCalled();
   expect(provider.complete).not.toHaveBeenCalled();
   expect(Review.create).not.toHaveBeenCalled();
 });
@@ -40,6 +43,7 @@ test.each([
 test('the API blocks a mismatch even if a caller sends a confirmation flag', async () => {
   const res = await post('javascript', '#include <iostream>\nint main() {}').expect(422);
   expect(res.body.suggestion).toBe('c++');
+  expect(quota.reserve).not.toHaveBeenCalled();
   expect(provider.complete).not.toHaveBeenCalled();
   expect(Review.create).not.toHaveBeenCalled();
 });
@@ -49,6 +53,7 @@ test('submitting a corrected snippet preserves its exact source and only consume
   const sourceCode = '  console.log("give fresh cpp code");\n';
   const res = await post(' JavaScript ', sourceCode).expect(201);
   expect(res.body.data).toMatchObject({ language: 'javascript', sourceCode });
+  expect(quota.reserve).toHaveBeenCalledTimes(1);
   expect(provider.complete).toHaveBeenCalledTimes(1);
   expect(Review.create).toHaveBeenCalledTimes(1);
 });
