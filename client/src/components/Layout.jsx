@@ -10,14 +10,14 @@ import './Layout.css';
 const PUBLIC_LINKS = [
   { to: '/review', label: 'Review' },
   { to: '/github', label: 'GitHub' },
-  { to: '/vscode', label: 'VS Code' },
+  { to: '/vscode', label: 'Integrations' },
 ];
 const ACCOUNT_LINKS = [
   { to: '/review', label: 'Review' },
   { to: '/dashboard', label: 'Dashboard' },
   { to: '/history', label: 'History' },
   { to: '/github', label: 'GitHub' },
-  { to: '/vscode', label: 'VS Code' },
+  { to: '/vscode', label: 'Integrations' },
 ];
 
 function Navigation({ user, onLogout, authLoading }) {
