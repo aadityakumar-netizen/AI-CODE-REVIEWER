@@ -35,6 +35,10 @@
     {
       "source": "/history/compare",
       "destination": "/index.html"
+    },
+    {
+      "source": "/((?!api/|assets/|.*\\.).*)",
+      "destination": "/index.html"
     }
   ],
   "headers": [
