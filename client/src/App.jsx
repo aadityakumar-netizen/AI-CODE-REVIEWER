@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 
 import Layout from './components/Layout';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -47,6 +47,7 @@ function App() {
             <Route path="/history" element={<HistoryPage />} />
             <Route path="/history/compare" element={<ReviewComparisonPage />} />
           </Route>
+          <Route path="*" element={<section style={{maxWidth:600, margin:'3rem auto'}}><h1>Page not found</h1><p>This page may have moved or the address may be incorrect.</p><Link to="/home">Return to the home page</Link> · <Link to="/review">Open code editor</Link></section>} />
         </Routes>
         </Suspense>
       </Layout>

@@ -142,6 +142,7 @@ function Layout({ children }) {
       </main>
       <footer className="creator-footer">
         <p>© 2026 AI Code Reviewer · Designed &amp; Developed by <a href="https://aditya-portfolio-six-silk.vercel.app/" target="_blank" rel="noopener noreferrer">Aditya Kumar</a></p>
+        <p><a href="/privacy.html">Privacy &amp; data</a> · <a href="https://github.com/aadityakumar-netizen/AI-CODE-REVIEWER/blob/main/SECURITY.md">Security reporting</a></p>
       </footer>
     </div>
   );

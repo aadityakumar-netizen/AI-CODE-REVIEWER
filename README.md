@@ -20,7 +20,7 @@ complexity and improve code quality using Artificial Intelligence.
 
 [![GitHub](https://img.shields.io/badge/Source_Code-GitHub-181717?style=for-the-badge&logo=github)](https://github.com/aadityakumar-netizen/AI-CODE-REVIEWER)
 
-<!-- Add the verified frontend deployment URL here when available. -->
+[![Live Demo](https://img.shields.io/badge/Live_Demo-Open_App-0F766E?style=for-the-badge&logo=vercel)](https://ai-code-reviewer-beta-five.vercel.app/)
 
 </div>
 
@@ -407,35 +407,15 @@ numerical rating.
 ---
 
 <!--
-## Application Screenshots
+## Explore the live application
 
-Add actual application screenshots inside docs/screenshots/
-before uncommenting this section.
+- [Code editor and guest review](https://ai-code-reviewer-beta-five.vercel.app/review) — choose a language, load a sample, and press Ctrl/Command + Enter to review.
+- [Developer dashboard](https://ai-code-reviewer-beta-five.vercel.app/dashboard) and [History](https://ai-code-reviewer-beta-five.vercel.app/history) — sign in to view your saved results and analytics.
+- [GitHub integration](https://ai-code-reviewer-beta-five.vercel.app/github) and [VS Code extension](https://ai-code-reviewer-beta-five.vercel.app/vscode) — explore the developer tooling.
 
-### Code Review Interface
+The live demo shows the current interface; account-only pages require sign-in.
 
-![Code Review](docs/screenshots/review.png)
-
-### AI Review Results
-
-![Review Results](docs/screenshots/results.png)
-
-### Suggested Code Comparison
-
-![Suggested Code](docs/screenshots/suggested-code.png)
-
-### Dashboard
-
-![Dashboard](docs/screenshots/dashboard.png)
-
-### GitHub Repository Import
-
-![GitHub Import](docs/screenshots/github-import.png)
-
-### Review History
-
-![History](docs/screenshots/history.png)
--->
+---
 
 ## Getting Started
 
@@ -976,3 +956,7 @@ repository a star.
 New visitors see the product introduction at `/` (also available at `/home`); signed-in visitors open the editor at `/review`. The direct editor remains available to everyone and the sample button loads code without submitting an AI request.
 
 After a review, select **Review revised code**, edit the same snippet and submit a new review to compare the reports. Applying selected suggested changes also establishes a comparison baseline. This comparison is kept in the current editor session; signed-in users can independently select two saved versions under **History → Compare reviews**. Only compare versions of the same file/snippet. Findings are matched conservatively by recorded identity and, for repeated findings, unique source lines. “No longer reported” is not proof of a fix. Score differences require compatible recorded scoring methods and analysis coverage.
+
+## Privacy and responsible disclosure
+
+[Privacy & data information](https://ai-code-reviewer-beta-five.vercel.app/privacy.html) · [Security reporting](SECURITY.md)
